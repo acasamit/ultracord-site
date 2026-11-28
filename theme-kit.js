@@ -17,6 +17,18 @@ export const DISCORD = {
   'ui-border-color': '#3f4147',
 };
 
+// And its light ones, where a light version starts.
+export const DISCORD_LIGHT = {
+  'bg-tertiary': '#e3e5e8',
+  'bg-secondary': '#f2f3f5',
+  'bg-primary': '#ffffff',
+  'bg-elevated': '#ebedef',
+  'accent-color': '#5865f2',
+  'text-normal': '#313338',
+  'text-muted': '#5c5e66',
+  'ui-border-color': '#e1e2e4',
+};
+
 /** The colors a theme sets: the variable, a short name and what it paints. */
 export const COLORS = [
   ['bg-tertiary', 'Server list', 'The darkest level, behind the server icons'],
@@ -27,6 +39,54 @@ export const COLORS = [
   ['text-normal', 'Text', 'Messages, names and titles'],
   ['text-muted', 'Secondary text', 'Timestamps, channel names, hints'],
   ['ui-border-color', 'Borders', 'Separators and outlines'],
+];
+
+/* Colors as numbers, for what Sunbird derives from a theme. */
+
+const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+const hexOf = (c) => `#${c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('')}`;
+
+function hsl([r, g, b]) {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, l > 0.5 ? d / (2 - max - min) : d / (max + min), l];
+}
+
+function rgb([h, s, l]) {
+  const k = (n) => (n + h * 12) % 12;
+  const a = s * Math.min(l, 1 - l);
+  return [0, 8, 4].map((n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)));
+}
+
+/** `hex` with its lightness moved by `delta`. */
+function shift(hex, delta) {
+  const [h, s, l] = hsl(rgbOf(hex));
+  return hexOf(rgb([h, s, Math.min(1, Math.max(0, l + delta))]));
+}
+
+/** `a` moved toward `b` by `t`. */
+function mix(a, b, t) {
+  const [x, y] = [rgbOf(a), rgbOf(b)];
+  return hexOf(x.map((v, i) => v + (y[i] - v) * t));
+}
+
+/** White or near black, whichever reads better on `hex`. */
+const readableOn = (hex) => (contrast('#ffffff', hex) >= contrast('#111214', hex) ? '#ffffff' : '#111214');
+
+/**
+ * Discord colors a theme can also set one by one, over what the broad colors give them: the token,
+ * a short name, what it paints, and what Sunbird gives it otherwise.
+ */
+export const FINE = [
+  ['text-link', 'Links', 'Links in messages', (c) => c['accent-color']],
+  ['header-primary', 'Headings', 'Titles and other strong text', (c, light) => shift(c['text-normal'], light ? -0.06 : 0.06)],
+  ['mention-foreground', 'Mentions', 'The @name in a mention', (c) => c['accent-color']],
+  ['channeltextarea-background', 'Message box', 'Where you type', (c) => mix(c['bg-primary'], c['bg-elevated'], 0.65)],
+  ['button-filled-brand-text', 'Button text', 'Text on accent buttons', (c) => readableOn(c['accent-color'])],
 ];
 
 // The store's readability rules, the same as `tools/themes.mjs` in the store's repository: text
@@ -53,7 +113,8 @@ export function isTheme(t) {
   return t && typeof t === 'object' && NAME.test(t.name) &&
     ['title', 'description', 'version', 'author', 'url'].every((key) => typeof t[key] === 'string') &&
     t.url.startsWith('https://assets.ultracord.dev/themes/') &&
-    t.colors && typeof t.colors === 'object';
+    t.colors && typeof t.colors === 'object' &&
+    (t.light === undefined || (t.light && typeof t.light.colors === 'object' && t.light.colors !== null));
 }
 
 /** The store's themes: Ultracord's own first, then the other house themes, then the ports. */
@@ -64,11 +125,25 @@ export async function fetchThemes() {
   return (await res.json()).filter(isTheme).sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title));
 }
 
-export function palette(t) {
-  const colors = { ...DISCORD };
-  for (const [key, value] of Object.entries(t.colors)) if (key in colors && HEX.test(value)) colors[key] = value;
-  return colors;
+/**
+ * What a theme shows: its broad colors, Discord's for those it leaves out, and the fine ones,
+ * derived like Sunbird does when it does not set them. `mode` "light" is the light version of a
+ * theme that follows Discord's mode.
+ */
+export function look(t, mode = 'main') {
+  const version = mode === 'light' && t.light ? t.light : t;
+  const set = (map, key) => (HEX.test(map?.[key] ?? '') ? map[key] : null);
+  const chat = set(version.colors, 'bg-primary');
+  const light = version === t.light || t.mode === 'light' ||
+    (t.mode !== 'dark' && chat !== null && luminance(chat.slice(0, 7)) > 0.4);
+  const colors = { ...(light ? DISCORD_LIGHT : DISCORD) };
+  for (const key of Object.keys(colors)) colors[key] = set(version.colors, key) ?? colors[key];
+  const base = Object.fromEntries(Object.entries(colors).map(([key, value]) => [key, value.slice(0, 7)]));
+  const fine = Object.fromEntries(FINE.map(([key, , , derive]) => [key, set(version.tokens, key) ?? derive(base, light)]));
+  return { colors, fine, light };
 }
+
+export const palette = (t, mode) => look(t, mode).colors;
 
 /** An empty element with these classes, and custom properties set through the CSSOM. */
 function shape(classes, props = {}) {
@@ -80,9 +155,9 @@ function shape(classes, props = {}) {
 /** A small Discord window, server list, channels and chat with a popup, drawn in `t`'s palette. */
 export function sketch(t) {
   const bar = (width, tone = '') => shape(`tp-bar ${tone}`, { '--w': `${width}%` });
-  const message = (avatar, widths) => element('span', { className: 'tp-msg' },
+  const message = (avatar, ...lines) => element('span', { className: 'tp-msg' },
     shape(`tp-avatar ${avatar}`),
-    element('span', { className: 'tp-lines' }, bar(widths[0], 'is-strong'), ...widths.slice(1).map((w) => bar(w))));
+    element('span', { className: 'tp-lines' }, ...lines));
 
   const root = element('div', { className: 'tp' },
     element('span', { className: 'tp-rail' },
@@ -93,20 +168,26 @@ export function sketch(t) {
         shape('tp-hash'), bar(w)))),
     element('span', { className: 'tp-chat' },
       element('span', { className: 'tp-head' }, shape('tp-hash'), bar(28, 'is-strong')),
-      message('is-accent', [24, 86, 58]),
+      message('is-accent', bar(24, 'is-strong'), bar(86), bar(40, 'is-link')),
       element('span', { className: 'tp-new' }, shape('tp-pill')),
-      message('', [30, 72]),
-      element('span', { className: 'tp-pop' }, bar(70, 'is-strong'), bar(90), bar(55), shape('tp-btn')),
+      message('', bar(30, 'is-strong'), element('span', { className: 'tp-inline' }, bar(14, 'is-mention'), bar(58))),
+      element('span', { className: 'tp-pop' }, bar(70, 'is-strong'), bar(90), bar(55),
+        element('span', { className: 'tp-btn' }, bar(40, 'tp-btn-label'))),
       element('span', { className: 'tp-input' }, bar(36))));
   root.setAttribute('aria-hidden', 'true');
   paintSketch(root, t);
   return root;
 }
 
-/** Repaints a sketch, for live previews. */
-export function paintSketch(root, t) {
-  const colors = palette(t);
+/** Repaints a sketch, for live previews, in the light version with `mode` "light". */
+export function paintSketch(root, t, mode) {
+  const { colors, fine } = look(t, mode);
   const vars = {
+    '--tp-link': fine['text-link'],
+    '--tp-header': fine['header-primary'],
+    '--tp-mention': fine['mention-foreground'],
+    '--tp-input': fine['channeltextarea-background'],
+    '--tp-btn-text': fine['button-filled-brand-text'],
     '--tp-tertiary': colors['bg-tertiary'],
     '--tp-secondary': colors['bg-secondary'],
     '--tp-primary': colors['bg-primary'],
@@ -143,10 +224,11 @@ export function saveFile(blob, filename) {
 
 export const themeHref = (t) => `theme.html?name=${encodeURIComponent(t.name)}`;
 
-/** Whether the theme's chat background is light. */
-export function isLight(t) {
-  return luminance(palette(t)['bg-primary'].slice(0, 7)) > 0.4;
-}
+/** Whether the theme's chat is light (in its main version, for one that follows Discord's mode). */
+export const isLight = (t) => look(t).light;
+
+/** Whether the theme shows under the "dark" or "light" filter: one that follows Discord's mode is both. */
+export const fits = (t, tone) => tone === 'all' || Boolean(t.light) || (tone === 'light') === isLight(t);
 
 /** For a port of someone else's palette: a link to the original and its license. */
 export function credit(t) {
@@ -203,6 +285,7 @@ export function themeCard(t) {
     element('ul', { className: 'meta' },
       element('li', { textContent: `v${t.version}` }),
       element('li', { textContent: `by ${t.author}` }),
+      ...(t.light ? [element('li', { textContent: 'Dark & light' })] : []),
       ...credit(t)),
     swatches,
     element('footer', {}, downloadLink(t)));

@@ -2,7 +2,7 @@
 // betterdiscord.app: the title with who made it and a rating badge, then the preview with an
 // Actions and About sidebar, then how to use it and the comments.
 import './site.js';
-import { STAT_ICONS, countText, downloadLink, element, fetchThemes, palette, rating, sketch, svgIcon, themeStats } from './theme-kit.js';
+import { STAT_ICONS, countText, downloadLink, element, fetchThemes, isLight, paintSketch, palette, rating, sketch, svgIcon, themeStats } from './theme-kit.js';
 
 // Comments and reactions live in the store repository's GitHub Discussions, through giscus, in
 // the "Theme comments" category (Announcement format: only giscus and maintainers open threads).
@@ -65,7 +65,7 @@ function show(t, stats) {
     badge.hidden = false;
   }
 
-  document.getElementById('theme-preview').replaceChildren(sketch(t));
+  document.getElementById('theme-preview').replaceChildren(...preview(t));
 
   document.getElementById('theme-actions').replaceChildren(
     withIcon(downloadLink(t, 'button'), svgIcon(STAT_ICONS.downloads, { className: 'button-icon' })),
@@ -86,6 +86,7 @@ function show(t, stats) {
     ['Downloads', typeof s?.downloads === 'number' ? s.downloads.toLocaleString('en') : null],
     ['Rating', r ? (r.votes ? `${r.percent}% positive, ${countText(r.votes, 'rating')}` : 'No ratings yet') : null],
     ['Comments', typeof s?.comments === 'number' ? s.comments.toLocaleString('en') : null],
+    ['Modes', t.light ? "Dark and light, following Discord's" : isLight(t) ? 'Light' : 'Dark'],
     ['Corners', radius === 1 ? "Discord's own" : `${radius} × Discord's`],
     ['Size', typeof t.size === 'number' ? `${t.size.toLocaleString('en')} bytes` : null],
     ['Palette', original],
@@ -97,6 +98,19 @@ function show(t, stats) {
   page.hidden = false;
   status.hidden = true;
   loadComments(t);
+}
+
+/** The sketch, with a switch between the dark and light versions of a theme that has both. */
+function preview(t) {
+  const drawn = sketch(t);
+  if (!t.light) return [drawn];
+  const option = (value, label, checked) => element('label', {},
+    element('input', { type: 'radio', name: 'preview-mode', value, checked }), ` ${label}`);
+  const modes = element('fieldset', { className: 'segmented preview-modes' },
+    element('legend', { className: 'visually-hidden', textContent: 'Preview' }),
+    element('div', { className: 'segmented-options' }, option('main', 'Dark', true), option('light', 'Light', false)));
+  modes.addEventListener('change', (event) => paintSketch(drawn, t, event.target.value));
+  return [drawn, modes];
 }
 
 /** The giscus thread for this theme, loaded once the section comes near so a quick visit never reaches GitHub. */

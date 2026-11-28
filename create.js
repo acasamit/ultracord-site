@@ -1,18 +1,24 @@
-// The theme maker: colors, corner rounding and a header, a live sketch of Discord, the store's
-// readability checks, and the `.theme.css` to download or propose as a pull request.
+// The theme maker: the colors of a dark version and, if wanted, of a light one, fine-tuned colors,
+// corner rounding and a header, a live sketch of Discord, the store's readability checks, and the
+// `.theme.css` to download or propose as a pull request.
 import './site.js';
-import { COLORS, CONTRAST, DISCORD, contrast, element, fetchThemes, paintSketch, saveFile, sketch } from './theme-kit.js';
+import {
+  COLORS, CONTRAST, DISCORD, DISCORD_LIGHT, FINE, contrast, element, fetchThemes, look, paintSketch, saveFile, sketch,
+} from './theme-kit.js';
 
 const NEW_FILE = 'https://github.com/acasamit/ultracord/new/main';
 const DRAFT = 'ultracord-theme-draft';
 const HEX_INPUT = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const SIX = /^#[0-9a-f]{6}/i;
 
 const form = document.getElementById('theme-form');
 const startFrom = document.getElementById('start-from');
+const lightVersion = document.getElementById('light-version');
+const editingSwitch = document.getElementById('editing');
 const colorRows = document.getElementById('color-rows');
+const fineRows = document.getElementById('fine-rows');
 const radius = document.getElementById('radius-scale');
 const radiusValue = document.getElementById('radius-value');
-const nitro = document.getElementById('override-nitro');
 const nameInput = document.getElementById('theme-name');
 const descriptionInput = document.getElementById('theme-description');
 const authorInput = document.getElementById('theme-author');
@@ -26,28 +32,47 @@ const proposeStatus = document.getElementById('propose-status');
 
 let catalog = [];
 
+/* Each version: its broad colors, and the fine ones picked by hand (the others follow the broad ones). */
+
+const versions = {
+  dark: { colors: { ...DISCORD }, fine: {} },
+  light: { colors: { ...DISCORD_LIGHT }, fine: {} },
+};
+let editing = 'dark';
+
+const hasLight = () => lightVersion.checked;
+/** The version on screen: the light one only while it exists and is being edited. */
+const shown = () => (hasLight() ? editing : 'dark');
+const modeOf = (name) => (name === 'light' ? 'light' : 'main');
+const sixOf = (value, fallback) => SIX.exec(value ?? '')?.[0].toLowerCase() ?? fallback;
+
+/** A version from a store theme (or a draft): its colors, Discord's where it has none. */
+function restore(name, from, defaults) {
+  versions[name] = {
+    colors: Object.fromEntries(COLORS.map(([key]) => [key, sixOf(from?.colors?.[key], defaults[key])])),
+    fine: Object.fromEntries(FINE.map(([key]) => [key, sixOf((from?.fine ?? from?.tokens)?.[key], null)]).filter(([, v]) => v)),
+  };
+}
+
 /* One row per color: the native picker and its hex value, kept in sync. */
 
-const fields = {};
-for (const [key, label, hint] of COLORS) {
-  const id = `color-${key}`;
-  const picker = element('input', { type: 'color', value: DISCORD[key] });
+function colorRow(parent, id, label, hint, onPick, extra) {
+  const picker = element('input', { type: 'color' });
   picker.setAttribute('aria-label', `Pick the ${label.toLowerCase()} color`);
   const hex = element('input', {
-    type: 'text', id, className: 'hex', value: DISCORD[key], maxLength: 7,
+    type: 'text', id, className: 'hex', maxLength: 7,
     autocomplete: 'off', spellcheck: false, autocapitalize: 'none',
   });
+  const help = element('span', { id: `${id}-hint`, className: 'help', textContent: hint });
   hex.setAttribute('aria-describedby', `${id}-hint`);
-  colorRows.append(element('div', { className: 'color-row' },
-    element('span', { className: 'color-name' },
-      element('label', { htmlFor: id, textContent: label }),
-      element('span', { id: `${id}-hint`, className: 'help', textContent: hint })),
+  parent.append(element('div', { className: 'color-row' },
+    element('span', { className: 'color-name' }, element('label', { htmlFor: id, textContent: label }), help, ...(extra ? [extra] : [])),
     picker, hex));
 
   picker.addEventListener('input', () => {
     hex.value = picker.value;
     hex.removeAttribute('aria-invalid');
-    update();
+    onPick(picker.value);
   });
   hex.addEventListener('input', () => {
     const match = HEX_INPUT.exec(hex.value.trim());
@@ -59,24 +84,51 @@ for (const [key, label, hint] of COLORS) {
     let digits = match[1].toLowerCase();
     if (digits.length === 3) digits = [...digits].map((c) => c + c).join('');
     picker.value = `#${digits}`;
-    update();
+    onPick(picker.value);
   });
   // A value left half typed goes back to the last good one.
   hex.addEventListener('change', () => {
     hex.value = picker.value;
     hex.removeAttribute('aria-invalid');
   });
-  fields[key] = { picker, hex };
+  return {
+    help,
+    show(value) {
+      picker.value = value;
+      hex.value = value;
+      hex.removeAttribute('aria-invalid');
+    },
+  };
 }
 
-function setColors(colors, radiusScale = 1) {
-  for (const [key, { picker, hex }] of Object.entries(fields)) {
-    const value = /^#[0-9a-f]{6}/i.exec(colors[key] ?? '')?.[0].toLowerCase() ?? DISCORD[key];
-    picker.value = value;
-    hex.value = value;
-    hex.removeAttribute('aria-invalid');
-  }
-  radius.value = String(Math.min(2.5, Math.max(0, Number(radiusScale) || 0)));
+const base = {};
+for (const [key, label, hint] of COLORS) {
+  base[key] = colorRow(colorRows, `color-${key}`, label, hint, (value) => {
+    versions[shown()].colors[key] = value;
+    update();
+  });
+}
+
+const fine = {};
+for (const [key, label, hint] of FINE) {
+  const reset = element('button', { type: 'button', className: 'reset', textContent: 'Reset' },
+    element('span', { className: 'visually-hidden', textContent: ` ${label.toLowerCase()}` }));
+  const row = colorRow(fineRows, `fine-${key}`, label, hint, (value) => {
+    versions[shown()].fine[key] = value;
+    update();
+  }, reset);
+  reset.addEventListener('click', () => {
+    delete versions[shown()].fine[key];
+    update();
+  });
+  fine[key] = { ...row, reset, hint };
+}
+
+/** Puts the version on screen in the fields. The fine colors nobody picked follow in `update`. */
+function fill() {
+  const version = versions[shown()];
+  for (const [key, row] of Object.entries(base)) row.show(version.colors[key]);
+  for (const [key, row] of Object.entries(fine)) if (key in version.fine) row.show(version.fine[key]);
 }
 
 /* The theme as typed, and its file. */
@@ -88,11 +140,20 @@ function slug(text) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+/** The theme in the catalog's shape, which the sketch and the checks read. */
+function theme() {
+  const { dark, light } = versions;
+  return {
+    colors: dark.colors,
+    tokens: dark.fine,
+    ...(hasLight() ? { light: { colors: light.colors, tokens: light.fine } } : {}),
+    radiusScale: Number(radius.value),
+  };
+}
+
 function current() {
   return {
-    colors: Object.fromEntries(Object.entries(fields).map(([key, { picker }]) => [key, picker.value])),
-    radiusScale: Number(radius.value),
-    nitro: nitro.checked,
+    theme: theme(),
     name: oneLine(nameInput.value),
     description: oneLine(descriptionInput.value),
     author: oneLine(authorInput.value),
@@ -100,19 +161,29 @@ function current() {
 }
 
 function css(t) {
+  const declarations = (v) => [
+    ...COLORS.map(([key]) => `  --${key}: ${v.colors[key]};`),
+    ...FINE.filter(([key]) => key in v.fine).map(([key]) => `  --${key}: ${v.fine[key]};`),
+  ];
+  const rounding = t.theme.radiusScale !== 1 ? [`  --radius-scale: ${t.theme.radiusScale};`] : [];
   const lines = [
     '/**',
     ` * @name ${t.name || 'My Theme'}`,
     ` * @description ${t.description || 'A theme made on ultracord.dev.'}`,
     ' * @version 1.0.0',
     ` * @author ${t.author || 'you'}`,
-    ' */',
-    ':root {',
-    ...COLORS.map(([key]) => `  --${key}: ${t.colors[key]};`),
   ];
-  if (t.radiusScale !== 1) lines.push(`  --radius-scale: ${t.radiusScale};`);
-  if (!t.nitro) lines.push('  --override-nitro: false;');
-  lines.push('}', '');
+  if (t.theme.light) {
+    // Each version in its own block, so a color fine-tuned in one stays out of the other.
+    lines.push(' */');
+    if (rounding.length) lines.push(':root {', ...rounding, '}');
+    lines.push('.theme-dark {', ...declarations(versions.dark), '}', '.theme-light {', ...declarations(versions.light), '}');
+  } else {
+    // A light theme for both modes says so, so Sunbird shades it as one.
+    if (look(t.theme).light) lines.push(' * @mode light');
+    lines.push(' */', ':root {', ...declarations(versions.dark), ...rounding, '}');
+  }
+  lines.push('');
   return lines.join('\n');
 }
 
@@ -121,22 +192,37 @@ function css(t) {
 const previewSketch = sketch({ colors: DISCORD });
 preview.append(previewSketch);
 
+/** The store's checks for one version: `[label, ratio, min]`. */
+function readability(t, name) {
+  const { colors } = look(t, modeOf(name));
+  return CONTRAST.map(([text, bg, min, label]) => [label, contrast(colors[text], colors[bg]), min]);
+}
+
 function update() {
   const t = current();
-  paintSketch(previewSketch, t);
-  radiusValue.textContent = t.radiusScale.toFixed(2);
+  const on = shown();
+  paintSketch(previewSketch, t.theme, modeOf(on));
+  radiusValue.textContent = t.theme.radiusScale.toFixed(2);
 
-  let readable = true;
-  checks.replaceChildren(...CONTRAST.map(([text, bg, min, label]) => {
-    const ratio = contrast(t.colors[text], t.colors[bg]);
+  // A fine color nobody picked shows what Sunbird gives it, which follows the broad colors.
+  const { fine: derived } = look(t.theme, modeOf(on));
+  for (const [key, row] of Object.entries(fine)) {
+    const picked = key in versions[on].fine;
+    if (!picked) row.show(derived[key]);
+    row.reset.hidden = !picked;
+    row.help.textContent = picked ? row.hint : `${row.hint}, follows your colors`;
+  }
+
+  checks.replaceChildren(...readability(t.theme, on).map(([label, ratio, min]) => {
     const ok = ratio >= min;
-    readable &&= ok;
     return element('li', { className: ok ? 'is-ok' : 'is-low' },
       // Rounded down, so a ratio shown at the minimum always passes.
       `${label} `, element('strong', { textContent: `${(Math.floor(ratio * 10) / 10).toFixed(1)}:1` }),
       element('span', { className: 'visually-hidden', textContent: ok ? ', readable' : `, too low, needs ${min}:1` }),
       ok ? '' : element('span', { className: 'needs', textContent: ` needs ${min}`, ariaHidden: 'true' }));
   }));
+  const unreadable = ['dark', ...(hasLight() ? ['light'] : [])]
+    .filter((name) => readability(t.theme, name).some(([, ratio, min]) => ratio < min));
 
   const name = slug(t.name);
   const file = `${name || 'my-theme'}.theme.css`;
@@ -150,7 +236,9 @@ function update() {
     taken && `another name (Ultracord already has ${taken.title})`,
     !t.description && 'a description',
     !t.author && 'your GitHub name',
-    !readable && 'more readable text (see the checks above the preview)',
+    unreadable.length && (hasLight()
+      ? `more readable text in the ${list(unreadable)} version${unreadable.length > 1 ? 's' : ''}`
+      : 'more readable text (see the checks above the preview)'),
   ].filter(Boolean);
   if (missing.length) {
     propose.removeAttribute('href');
@@ -173,16 +261,41 @@ function list(items) {
 
 function saveDraft(t) {
   try {
-    localStorage.setItem(DRAFT, JSON.stringify({ ...t, start: startFrom.value }));
+    localStorage.setItem(DRAFT, JSON.stringify({
+      versions, light: hasLight(), editing,
+      radiusScale: t.theme.radiusScale, name: t.name, description: t.description, author: t.author,
+      start: startFrom.value,
+    }));
   } catch {}
+}
+
+function setRadius(value) {
+  radius.value = String(Math.min(2.5, Math.max(0, Number(value) || 0)));
+}
+
+function setEditing(name) {
+  editing = name;
+  for (const input of editingSwitch.querySelectorAll('input')) input.checked = input.value === name;
+}
+
+function setLight(on) {
+  lightVersion.checked = on;
+  editingSwitch.hidden = !on;
+  if (!on) setEditing('dark');
 }
 
 function loadDraft() {
   try {
     const draft = JSON.parse(localStorage.getItem(DRAFT) ?? 'null');
-    if (!draft || typeof draft !== 'object' || !draft.colors) return false;
-    setColors(draft.colors, draft.radiusScale);
-    nitro.checked = draft.nitro !== false;
+    if (!draft || typeof draft !== 'object') return false;
+    // Drafts from before the light version kept one set of colors.
+    const saved = draft.versions ?? (draft.colors ? { dark: { colors: draft.colors } } : null);
+    if (!saved) return false;
+    restore('dark', saved.dark, DISCORD);
+    restore('light', saved.light, DISCORD_LIGHT);
+    setLight(draft.light === true);
+    if (hasLight() && draft.editing === 'light') setEditing('light');
+    setRadius(draft.radiusScale ?? 1);
     nameInput.value = String(draft.name ?? '');
     descriptionInput.value = String(draft.description ?? '');
     authorInput.value = String(draft.author ?? '');
@@ -192,11 +305,32 @@ function loadDraft() {
   }
 }
 
-/* Start from a store theme. */
+/* Start from a store theme: both its versions when it has a light one. */
+
+function startWith(t) {
+  restore('dark', t, t && look(t).light ? DISCORD_LIGHT : DISCORD);
+  restore('light', t?.light, DISCORD_LIGHT);
+  setLight(Boolean(t?.light));
+  setRadius(t?.radiusScale ?? 1);
+  fill();
+}
 
 startFrom.addEventListener('change', () => {
-  const theme = catalog.find((t) => t.name === startFrom.value);
-  setColors(theme ? theme.colors : DISCORD, theme?.radiusScale ?? 1);
+  startWith(catalog.find((t) => t.name === startFrom.value) ?? null);
+  update();
+});
+
+lightVersion.addEventListener('change', () => {
+  setLight(lightVersion.checked);
+  // Turned on, the light version shows, so it is clear what changed.
+  if (hasLight()) setEditing('light');
+  fill();
+  update();
+});
+
+editingSwitch.addEventListener('change', (event) => {
+  setEditing(event.target.value === 'light' ? 'light' : 'dark');
+  fill();
   update();
 });
 
@@ -212,7 +346,7 @@ async function loadCatalog(selected) {
   const from = catalog.find((t) => t.name === new URLSearchParams(location.search).get('from'));
   if (from) {
     startFrom.value = from.name;
-    setColors(from.colors, from.radiusScale ?? 1);
+    startWith(from);
     history.replaceState(null, '', location.pathname);
   } else if (selected && catalog.some((t) => t.name === selected)) {
     startFrom.value = selected;
@@ -221,7 +355,7 @@ async function loadCatalog(selected) {
 }
 
 form.addEventListener('input', (event) => {
-  if (!event.target.closest('.color-row')) update();
+  if (event.target === radius || event.target.closest('#about-fields')) update();
 });
 form.addEventListener('submit', (event) => event.preventDefault());
 
@@ -244,5 +378,6 @@ propose.addEventListener('click', (event) => {
 });
 
 const restored = loadDraft();
+fill();
 update();
 loadCatalog(restored || '');

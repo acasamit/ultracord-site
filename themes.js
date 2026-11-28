@@ -1,7 +1,8 @@
-// Every theme, with a search box, a sort order and a dark or light filter. The sort is kept in the
-// address, like `themes.html?sort=downloads`, so a sorted list can be shared.
+// Every theme, with a search box, a sort order and a dark or light filter (a theme that follows
+// Discord's mode is under both). The sort is kept in the address, like `themes.html?sort=downloads`,
+// so a sorted list can be shared.
 import './site.js';
-import { fetchThemes, isLight, ratingScore, showStats, themeCard, themeStats } from './theme-kit.js';
+import { fetchThemes, fits, ratingScore, showStats, themeCard, themeStats } from './theme-kit.js';
 
 const list = document.getElementById('themes-catalog');
 const status = document.getElementById('themes-status');
@@ -28,8 +29,7 @@ function filter() {
   const tone = document.querySelector('input[name="tone"]:checked').value;
   let shown = 0;
   for (const { theme, item } of entries) {
-    const match = (!query || item.dataset.search.includes(query)) &&
-      (tone === 'all' || (tone === 'light') === isLight(theme));
+    const match = (!query || item.dataset.search.includes(query)) && fits(theme, tone);
     item.hidden = !match;
     if (match) shown++;
   }

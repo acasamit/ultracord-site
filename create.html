@@ -67,10 +67,28 @@
           <p id="start-help" class="help">Loads a theme's colors to tweak. Your name and description stay.</p>
         </div>
 
+        <div class="field">
+          <label class="check"><input id="light-version" type="checkbox" aria-describedby="light-help"> Add a light version</label>
+          <p id="light-help" class="help">Discord switches to it when it is set to light mode.</p>
+        </div>
+
         <fieldset class="field-group">
           <legend>Colors</legend>
+          <fieldset id="editing" class="segmented editing" hidden>
+            <legend>Editing</legend>
+            <div class="segmented-options">
+              <label><input type="radio" name="editing" value="dark" checked> Dark version</label>
+              <label><input type="radio" name="editing" value="light"> Light version</label>
+            </div>
+          </fieldset>
           <div id="color-rows" class="color-rows"></div>
         </fieldset>
+
+        <details class="field-group fine-group">
+          <summary>Fine-tune</summary>
+          <p class="help">Each of these follows your colors until you pick one for it.</p>
+          <div id="fine-rows" class="color-rows"></div>
+        </details>
 
         <fieldset class="field-group">
           <legend>Shape</legend>
@@ -82,13 +100,9 @@
             </div>
             <p id="radius-help" class="help">0 is square, 1 is Discord's own, 2.5 is very round.</p>
           </div>
-          <div class="field">
-            <label class="check"><input id="override-nitro" type="checkbox" checked aria-describedby="nitro-help"> Cover Nitro client themes</label>
-            <p id="nitro-help" class="help">Turned off, a Nitro client theme keeps its gradients under your colors.</p>
-          </div>
         </fieldset>
 
-        <fieldset class="field-group">
+        <fieldset id="about-fields" class="field-group">
           <legend>About it</legend>
           <div class="field">
             <label for="theme-name">Name</label>
@@ -125,7 +139,7 @@
 
         <h3>Try it in Discord</h3>
         <ol class="try-steps">
-          <li>You need Sunbird 0.1.1 or newer and its <strong>desktop-themes</strong> plugin, installed from Sunbird's plugin catalog in Discord's settings (listed under Unverified for now).</li>
+          <li>You need Sunbird 0.3 or newer and its <strong>desktop-themes</strong> plugin, installed from Sunbird's plugin catalog in Discord's settings (listed under Unverified for now).</li>
           <li>Download your theme, then in desktop-themes press <strong>Open themes folder</strong>, put the file there and reload the plugins.</li>
           <li>Pick it under <strong>Theme</strong>.</li>
         </ol>

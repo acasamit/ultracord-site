@@ -664,9 +664,25 @@ main {
   opacity: 0.8;
 
   &.is-strong {
-    background: var(--tp-text);
+    background: var(--tp-header, var(--tp-text));
     opacity: 1;
   }
+
+  &.is-link {
+    background: var(--tp-link, var(--tp-accent));
+    opacity: 1;
+  }
+
+  &.is-mention {
+    background: var(--tp-mention, var(--tp-accent));
+    opacity: 1;
+  }
+}
+
+/* Bars side by side on one line of a message. */
+.tp-inline {
+  display: flex;
+  gap: 1.2cqi;
 }
 
 .tp-rail {
@@ -814,17 +830,26 @@ main {
 }
 
 .tp-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   block-size: 3.6cqi;
   margin-block-start: 0.8cqi;
   border-radius: calc(1cqi * var(--tp-r));
   background: var(--tp-accent);
+
+  .tp-btn-label {
+    block-size: 1.2cqi;
+    background: var(--tp-btn-text, var(--tp-text));
+    opacity: 1;
+  }
 }
 
 .tp-input {
   margin-block-start: auto;
   padding: 2.2cqi 2.4cqi;
   border-radius: calc(1.6cqi * var(--tp-r));
-  background: var(--tp-elevated);
+  background: var(--tp-input, var(--tp-elevated));
 }
 
 @media (forced-colors: active) {
@@ -963,7 +988,8 @@ button.button {
   border: 0;
   min-inline-size: 0;
 
-  legend {
+  > legend,
+  > summary {
     margin-block-end: 0.75rem;
     padding: 0;
     font-family: var(--display);
@@ -1005,6 +1031,38 @@ button.button {
 .color-rows {
   display: grid;
   gap: 0.5rem;
+}
+
+.editing {
+  margin-block-end: 0.75rem;
+}
+
+.fine-group {
+  > summary {
+    cursor: pointer;
+  }
+
+  > .help {
+    margin: 0 0 0.75rem;
+  }
+}
+
+/* "Reset" under a fine-tuned color, which then follows the others again. */
+.reset {
+  justify-self: start;
+  min-block-size: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--bone);
+  }
 }
 
 .color-row {
@@ -1422,6 +1480,10 @@ button.button {
 
 .theme-preview {
   grid-area: preview;
+
+  .preview-modes {
+    margin-block-start: 1rem;
+  }
 
   .tp {
     border: 0;
