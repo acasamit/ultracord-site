@@ -174,10 +174,12 @@ function css(t) {
     ` * @author ${t.author || 'you'}`,
   ];
   if (t.theme.light) {
-    // Each version in its own block, so a color fine-tuned in one stays out of the other.
-    lines.push(' */');
+    // Each version in its own block, so a color fine-tuned in one stays out of the other. The
+    // light one first: Sunbird 0.3.1 and older read every block and keep the last value, so they
+    // show the dark version.
+    lines.push(' */', '.theme-light {', ...declarations(versions.light), '}');
     if (rounding.length) lines.push(':root {', ...rounding, '}');
-    lines.push('.theme-dark {', ...declarations(versions.dark), '}', '.theme-light {', ...declarations(versions.light), '}');
+    lines.push('.theme-dark {', ...declarations(versions.dark), '}');
   } else {
     // A light theme for both modes says so, so Sunbird shades it as one.
     if (look(t.theme).light) lines.push(' * @mode light');
