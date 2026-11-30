@@ -571,16 +571,6 @@ main {
   }
 }
 
-.rules {
-  color: var(--muted);
-  max-inline-size: 60ch;
-  padding-inline-start: 1.25rem;
-
-  li::marker {
-    color: var(--red);
-  }
-}
-
 .site-footer {
   max-inline-size: var(--measure);
   margin-inline: auto;
