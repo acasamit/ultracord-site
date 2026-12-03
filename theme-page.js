@@ -148,7 +148,7 @@ async function load() {
     const [themes, stats] = await Promise.all([fetchThemes(), themeStats()]);
     const theme = themes.find((t) => t.name === name);
     if (theme) show(theme, stats);
-    else status.replaceChildren('This theme is not in the store. ', element('a', { href: 'themes.html', textContent: 'See all themes' }), '.');
+    else status.replaceChildren('This theme is not in the store. ', element('a', { href: './', textContent: 'See all themes' }), '.');
   } catch (err) {
     console.error(err);
     status.hidden = false;

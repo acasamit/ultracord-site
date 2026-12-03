@@ -1,5 +1,5 @@
 // Every theme, with a search box, a sort order and a dark or light filter (a theme that follows
-// Discord's mode is under both). The sort is kept in the address, like `themes.html?sort=downloads`,
+// Discord's mode is under both). The sort is kept in the address, like `?sort=downloads`,
 // so a sorted list can be shared.
 import './site.js';
 import { fetchThemes, fits, ratingScore, showStats, themeCard, themeStats } from './theme-kit.js';

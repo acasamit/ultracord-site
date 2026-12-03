@@ -6,8 +6,8 @@ the `main` branch.
 Plain HTML, CSS and JavaScript modules, no build step. The theme catalog is read at runtime from
 `https://assets.ultracord.dev/themes/index.json`, which the main repository publishes.
 
-- `index.html` and `app.js`: the home page, with a few featured themes.
-- `themes.html` and `themes.js`: every theme, with a search box and a dark or light filter.
+- `index.html` and `themes.js`: the home page, every theme with a search box, a sort order and a
+  dark or light filter. `themes.html` is the old address and sends there.
 - `theme.html` and `theme-page.js`: one theme's page, as `theme.html?name=<name>`.
 - `create.html` and `create.js`: the theme maker. It runs the same readability checks as the store
   and proposes a theme by opening GitHub's new file page with the file filled in.
