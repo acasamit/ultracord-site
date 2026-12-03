@@ -145,35 +145,136 @@ export function look(t, mode = 'main') {
 
 export const palette = (t, mode) => look(t, mode).colors;
 
-/** An empty element with these classes, and custom properties set through the CSSOM. */
-function shape(classes, props = {}) {
-  const node = element('span', { className: classes });
-  for (const [key, value] of Object.entries(props)) node.style.setProperty(key, value);
+// The people in the preview, with the color of their avatar (pictures in Discord, so not the theme's).
+const PEOPLE = {
+  Nova: '#e07a4f',
+  Rook: '#4f86e0',
+  Mira: '#a35fe0',
+  Ash: '#3fa37a',
+  Sol: '#d4a531',
+  Ivy: '#d8577f',
+};
+
+const PREVIEW_ICONS = {
+  chevron: 'M6 9l6 6 6-6',
+  speaker: 'M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7',
+  mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  headset: 'M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H4zM17 15h3v5h-3z',
+  gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1',
+  bell: 'M18 9a6 6 0 0 0-12 0c0 6-2.5 8-2.5 8h17S18 15 18 9M13.7 20.5a2 2 0 0 1-3.4 0',
+  members: 'M15 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M8.5 10.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM21 19v-1a4 4 0 0 0-3-3.9M15.5 4.6a3 3 0 0 1 0 5.8',
+  gift: 'M20 12v8.5H4V12M2.5 7.5h19V12h-19zM12 20.5v-13M12 7.5H8a2.3 2.3 0 0 1 0-4.6c3 0 4 4.6 4 4.6zM12 7.5h4a2.3 2.3 0 0 0 0-4.6c-3 0-4 4.6-4 4.6z',
+  smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14s1.3 2 3.5 2 3.5-2 3.5-2M9 9.5h.01M15 9.5h.01',
+  bubble: 'M4 4.5h16v11H10l-6 4.5z',
+};
+
+const tpIcon = (name) => svgIcon(PREVIEW_ICONS[name], { className: 'tp-icon' });
+const text = (className, textContent) => element('span', { className, textContent });
+
+/** A round avatar with the person's initial, and a status dot when `status` is given. */
+function avatar(name, status) {
+  const node = element('span', { className: 'tp-avatar', textContent: name[0] });
+  node.style.setProperty('--av', PEOPLE[name]);
+  if (status) node.append(element('span', { className: `tp-status is-${status}` }));
   return node;
 }
 
-/** A small Discord window, server list, channels and chat with a popup, drawn in `t`'s palette. */
-export function sketch(t) {
-  const bar = (width, tone = '') => shape(`tp-bar ${tone}`, { '--w': `${width}%` });
-  const message = (avatar, ...lines) => element('span', { className: 'tp-msg' },
-    shape(`tp-avatar ${avatar}`),
-    element('span', { className: 'tp-lines' }, ...lines));
+/** One message: avatar, name and time, then its lines, or only its lines when it follows another. */
+function message(name, time, ...body) {
+  return element('div', { className: 'tp-msg' },
+    avatar(name),
+    element('div', { className: 'tp-msg-body' },
+      element('div', { className: 'tp-msg-top' }, text('tp-author', name), text('tp-time', time)),
+      ...body));
+}
 
-  const root = element('div', { className: 'tp' },
-    element('span', { className: 'tp-rail' },
-      shape('tp-server is-home'), shape('tp-sep'), shape('tp-server is-active'), shape('tp-server'), shape('tp-server')),
-    element('span', { className: 'tp-side' },
-      bar(62, 'is-strong tp-name'),
-      ...[48, 66, 40, 58, 52].map((w, i) => element('span', { className: `tp-row${i === 1 ? ' is-active' : ''}` },
-        shape('tp-hash'), bar(w)))),
-    element('span', { className: 'tp-chat' },
-      element('span', { className: 'tp-head' }, shape('tp-hash'), bar(28, 'is-strong')),
-      message('is-accent', bar(24, 'is-strong'), bar(86), bar(40, 'is-link')),
-      element('span', { className: 'tp-new' }, shape('tp-pill')),
-      message('', bar(30, 'is-strong'), element('span', { className: 'tp-inline' }, bar(14, 'is-mention'), bar(58))),
-      element('span', { className: 'tp-pop' }, bar(70, 'is-strong'), bar(90), bar(55),
-        element('span', { className: 'tp-btn' }, bar(40, 'tp-btn-label'))),
-      element('span', { className: 'tp-input' }, bar(36))));
+const channel = (name, state = '', kind = 'text') => element('div', { className: `tp-chan ${state}` },
+  kind === 'voice' ? tpIcon('speaker') : text('tp-hash', '#'), text('tp-chan-name', name));
+
+/**
+ * A Discord window drawn in `t`'s palette, with real text: the server list, the channels, a chat
+ * with an embed, a mention, reactions and a right-click menu, the message box and the members.
+ * The styles lay it out at Discord's size and scale it to the preview's width.
+ */
+export function sketch(t) {
+  const guild = (letters, state = '') => element('span', { className: `tp-guild ${state}` }, text('tp-guild-letters', letters));
+  const rail = element('div', { className: 'tp-rail' },
+    element('span', { className: 'tp-guild is-home' }, tpIcon('bubble')),
+    element('span', { className: 'tp-rail-sep' }),
+    guild('UC', 'is-active'), guild('Sb', 'is-unread'), guild('PX'), guild('Gg', 'is-unread'), guild('Ar'),
+    element('span', { className: 'tp-guild is-add' }, text('tp-guild-letters', '+')));
+
+  const side = element('div', { className: 'tp-side' },
+    element('div', { className: 'tp-guild-name' }, text('', 'Ultracord'), tpIcon('chevron')),
+    element('div', { className: 'tp-chans' },
+      text('tp-cat', 'Text channels'),
+      channel('welcome'),
+      channel('general', 'is-active'),
+      channel('themes', 'is-unread'),
+      channel('showcase'),
+      channel('help'),
+      text('tp-cat', 'Voice channels'),
+      channel('Lounge', '', 'voice'),
+      element('div', { className: 'tp-voice' }, avatar('Sol'), text('', 'Sol')),
+      element('div', { className: 'tp-voice' }, avatar('Ivy'), text('', 'Ivy'))),
+    element('div', { className: 'tp-me' },
+      avatar('Ash', 'online'),
+      element('div', { className: 'tp-me-name' }, text('tp-author', 'Ash'), text('tp-time', 'Online')),
+      tpIcon('mic'), tpIcon('headset'), tpIcon('gear')));
+
+  const log = element('div', { className: 'tp-log' },
+    message('Sol', 'Today at 17:48', text('tp-line', 'does it come in light too?')),
+    message('Ivy', 'Today at 17:52', text('tp-line', 'yep, it follows Discord')),
+    message('Nova', 'Today at 18:02',
+      text('tp-line', 'Finished my theme, have a look:'),
+      element('div', { className: 'tp-embed' },
+        text('tp-embed-site', 'ultracord.dev'),
+        text('tp-embed-title', 'Midnight Garden'),
+        text('tp-embed-text', 'Deep greens, a gold accent and soft corners.'),
+        element('span', { className: 'tp-button' }, text('', 'Get the theme')))),
+    element('div', { className: 'tp-new' }, element('span', { className: 'tp-new-line' }), text('tp-new-pill', 'New')),
+    element('div', { className: 'tp-mentioned' },
+      message('Rook', 'Today at 18:05',
+        element('span', { className: 'tp-line' }, text('tp-mention', '@Ash'), ' the accent looks great on the buttons'),
+        element('div', { className: 'tp-reactions' },
+          element('span', { className: 'tp-reaction is-mine' }, text('', '🔥'), text('tp-count', '4')),
+          element('span', { className: 'tp-reaction' }, text('', '👍'), text('tp-count', '2'))))),
+    message('Mira', 'Today at 18:07',
+      element('span', { className: 'tp-line' }, 'Every palette is on ', text('tp-link', 'ultracord.dev'))));
+
+  const menu = element('div', { className: 'tp-menu' },
+    text('tp-menu-item', 'Add Reaction'),
+    text('tp-menu-item is-hover', 'Reply'),
+    text('tp-menu-item', 'Copy Text'),
+    element('span', { className: 'tp-menu-sep' }),
+    text('tp-menu-item is-danger', 'Delete Message'));
+
+  const head = element('div', { className: 'tp-head' },
+    text('tp-hash', '#'), text('tp-head-name', 'general'), element('span', { className: 'tp-head-sep' }),
+    text('tp-topic', 'Show what you made'),
+    element('span', { className: 'tp-head-icons' }, tpIcon('bell'), tpIcon('members'), text('tp-search', 'Search')));
+
+  const chat = element('div', { className: 'tp-chat' },
+    log,
+    element('div', { className: 'tp-composer' },
+      text('tp-plus', '+'), text('tp-placeholder', 'Message #general'), tpIcon('gift'), tpIcon('smile')),
+    text('tp-typing', 'Rook is typing…'),
+    menu);
+
+  const member = (name, activity, status) => element('div', { className: `tp-member${status === 'offline' ? ' is-offline' : ''}` },
+    avatar(name, status === 'offline' ? null : status),
+    element('div', { className: 'tp-member-text' }, text('tp-member-name', name), ...(activity ? [text('tp-time', activity)] : [])));
+  const members = element('div', { className: 'tp-members' },
+    text('tp-cat', 'Online - 4'),
+    member('Nova', 'Making themes', 'online'),
+    member('Rook', null, 'online'),
+    member('Mira', 'In a call', 'idle'),
+    member('Ash', null, 'dnd'),
+    text('tp-cat', 'Offline - 2'),
+    member('Sol', null, 'offline'),
+    member('Ivy', null, 'offline'));
+
+  const root = element('div', { className: 'tp' }, element('div', { className: 'tp-app' }, rail, side, head, chat, members));
   root.setAttribute('aria-hidden', 'true');
   paintSketch(root, t);
   return root;

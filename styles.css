@@ -626,11 +626,12 @@ main {
   }
 }
 
-/* The sketch: server list, channels, chat with a popup. Sizes follow the card's width. */
+/* The preview: a Discord window drawn in the theme's palette, with real text. It is laid out at
+   Discord's own size, 1em for 16 px, then scaled to the preview's width. A narrow preview, like a
+   card, leaves out the member list and zooms in a little. */
 .tp {
   --tp-r: 1;
-  display: grid;
-  grid-template-columns: 11% 28% 1fr;
+  position: relative;
   aspect-ratio: 16 / 10;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -638,206 +639,655 @@ main {
   container-type: inline-size;
 }
 
-/* Below the layout rules, so a row stays flex. */
-:where(.tp span) {
-  display: block;
+.tp-app {
+  --online: #23a55a;
+  --idle: #f0b232;
+  --dnd: #f23f43;
+  --ring: var(--tp-secondary);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template:
+    "rail side head head" 3em
+    "rail side chat members" minmax(0, 1fr) / 4.5em 15em minmax(0, 1fr) 15em;
+  overflow: hidden;
+  color: var(--tp-text);
+  font-family: "gg sans", "Noto Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: calc(100cqi / 70);
+  font-weight: 400;
+  line-height: 1.375;
+  letter-spacing: 0;
+  text-align: start;
+  text-transform: none;
+  user-select: none;
+  pointer-events: none;
 }
 
-.tp-bar {
+.tp-icon {
   flex: none;
-  inline-size: var(--w);
-  block-size: 1.6cqi;
-  border-radius: 1cqi;
-  background: var(--tp-muted);
-  opacity: 0.8;
-
-  &.is-strong {
-    background: var(--tp-header, var(--tp-text));
-    opacity: 1;
-  }
-
-  &.is-link {
-    background: var(--tp-link, var(--tp-accent));
-    opacity: 1;
-  }
-
-  &.is-mention {
-    background: var(--tp-mention, var(--tp-accent));
-    opacity: 1;
-  }
+  inline-size: 1.5em;
+  block-size: 1.5em;
 }
 
-/* Bars side by side on one line of a message. */
-.tp-inline {
-  display: flex;
-  gap: 1.2cqi;
-}
-
-.tp-rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2.4cqi;
-  padding-block: 3cqi;
-  background: var(--tp-tertiary);
-}
-
-.tp-server {
-  inline-size: 6.6cqi;
-  aspect-ratio: 1;
+.tp-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.5em;
+  block-size: 2.5em;
   border-radius: 50%;
-  background: var(--tp-elevated);
+  background: var(--av);
+  color: #fff;
+  font-weight: 600;
+  line-height: 1;
+}
 
-  &.is-home,
-  &.is-active {
-    border-radius: calc(2cqi * var(--tp-r));
-    background: var(--tp-accent);
+.tp-status {
+  position: absolute;
+  inset-block-end: -0.1em;
+  inset-inline-end: -0.1em;
+  inline-size: 0.8em;
+  block-size: 0.8em;
+  border-radius: 50%;
+  background: var(--online);
+  box-shadow: 0 0 0 0.2em var(--ring);
+
+  &.is-idle {
+    background: var(--idle);
+  }
+
+  &.is-dnd {
+    background: var(--dnd);
   }
 }
 
-.tp-sep {
-  inline-size: 4cqi;
-  block-size: 0.4cqi;
-  background: var(--tp-border);
+.tp-author {
+  color: var(--tp-header);
+  font-weight: 500;
 }
 
-.tp-side {
-  display: flex;
-  flex-direction: column;
-  gap: 1.6cqi;
-  padding: 3cqi 2.4cqi;
-  background: var(--tp-secondary);
-}
-
-.tp-name {
-  margin-block-end: 1.6cqi;
-}
-
-.tp-row {
-  display: flex;
-  align-items: center;
-  gap: 1.6cqi;
-  padding: 1.2cqi 1.6cqi;
-  border-radius: calc(1cqi * var(--tp-r));
-
-  &.is-active {
-    background: var(--tp-elevated);
-
-    .tp-bar {
-      background: var(--tp-text);
-      opacity: 1;
-    }
-  }
+.tp-time {
+  color: var(--tp-muted);
+  font-size: 0.75em;
+  font-weight: 500;
 }
 
 .tp-hash {
   flex: none;
-  inline-size: 1.6cqi;
-  aspect-ratio: 1;
-  border: 0.35cqi solid var(--tp-muted);
-  border-radius: 0.4cqi;
-  transform: skewX(-12deg);
+  inline-size: 1em;
+  color: var(--tp-muted);
+  font-size: 1.25em;
+  font-weight: 400;
+  line-height: 1;
+  text-align: center;
 }
 
-.tp-chat {
-  position: relative;
+.tp-cat {
+  display: block;
+  padding: 1.25em 0.667em 0.333em;
+  color: var(--tp-muted);
+  font-size: 0.75em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+/* The server list, with a pill on the left of the open server and of unread ones. */
+.tp-rail {
+  grid-area: rail;
   display: flex;
   flex-direction: column;
-  gap: 3cqi;
-  padding: 0 3.5cqi 3cqi;
+  align-items: center;
+  gap: 0.5em;
+  padding-block: 0.75em;
+  background: var(--tp-tertiary);
 }
 
+.tp-guild {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 3em;
+  block-size: 3em;
+  border-radius: 50%;
+  background: var(--tp-primary);
+  color: var(--tp-header);
+  font-weight: 500;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: -0.75em;
+    inline-size: 0.25em;
+    block-size: 0;
+    border-radius: 0 0.25em 0.25em 0;
+    background: var(--tp-header);
+    translate: 0 -50%;
+  }
+
+  &.is-active {
+    border-radius: calc(1em * var(--tp-r));
+    background: var(--tp-accent);
+    color: var(--tp-btn-text);
+
+    &::before {
+      block-size: 2.5em;
+    }
+  }
+
+  &.is-unread::before {
+    block-size: 0.5em;
+  }
+
+  &.is-add {
+    color: var(--online);
+
+    .tp-guild-letters {
+      font-size: 1.5em;
+      font-weight: 400;
+    }
+  }
+}
+
+.tp-rail-sep {
+  flex: none;
+  inline-size: 2em;
+  block-size: 0.125em;
+  border-radius: 0.0625em;
+  background: var(--tp-border);
+}
+
+/* The channels, and the user's own panel at the bottom. */
+.tp-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  background: var(--tp-secondary);
+}
+
+.tp-guild-name,
 .tp-head {
   display: flex;
   align-items: center;
-  gap: 1.6cqi;
-  padding-block: 3cqi;
-  border-block-end: 0.3cqi solid var(--tp-border);
+  flex: none;
+  gap: 0.5em;
+  block-size: 3em;
+  padding-inline: 1em;
+  border-block-end: 0.0625em solid var(--tp-border);
+  color: var(--tp-header);
+  font-weight: 600;
+}
+
+.tp-guild-name {
+  justify-content: space-between;
+
+  .tp-icon {
+    inline-size: 1.125em;
+    block-size: 1.125em;
+  }
+}
+
+.tp-chans {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 0.125em;
+  min-block-size: 0;
+  padding-inline: 0.5em;
+  overflow: hidden;
+}
+
+.tp-chan {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 0.375em;
+  block-size: 2em;
+  padding-inline: 0.5em;
+  border-radius: calc(0.25em * var(--tp-r));
+  color: var(--tp-muted);
+  font-weight: 500;
+
+  .tp-icon {
+    inline-size: 1.25em;
+    block-size: 1.25em;
+  }
+
+  &.is-active {
+    background: var(--tp-elevated);
+    color: var(--tp-header);
+  }
+
+  &.is-unread {
+    color: var(--tp-header);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-inline-start: -0.5em;
+      inline-size: 0.25em;
+      block-size: 0.5em;
+      border-radius: 0 0.25em 0.25em 0;
+      background: var(--tp-header);
+    }
+  }
+}
+
+.tp-chan-name,
+.tp-topic,
+.tp-placeholder,
+.tp-member-name,
+.tp-member .tp-time {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tp-voice {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 0.5em;
+  padding: 0.125em 0.5em 0.125em 2.25em;
+  color: var(--tp-muted);
+  font-size: 0.875em;
+  font-weight: 500;
+
+  .tp-avatar {
+    font-size: 0.6875em;
+  }
+}
+
+.tp-me {
+  --ring: color-mix(in srgb, var(--tp-secondary), var(--tp-tertiary) 45%);
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 0.5em;
+  block-size: 3.25em;
+  padding-inline: 0.5em;
+  background: var(--ring);
+  color: var(--tp-muted);
+
+  .tp-avatar {
+    font-size: 0.8em;
+  }
+
+  .tp-icon {
+    inline-size: 1.25em;
+    block-size: 1.25em;
+  }
+}
+
+.tp-me-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  font-size: 0.875em;
+  line-height: 1.2;
+
+  .tp-author {
+    font-weight: 600;
+  }
+}
+
+/* The chat: its header across the chat and the members, the messages, the message box. */
+.tp-head {
+  grid-area: head;
+  background: var(--tp-primary);
+}
+
+.tp-head-name {
+  flex: none;
+}
+
+.tp-head-sep {
+  flex: none;
+  inline-size: 0.0625em;
+  block-size: 1.5em;
+  margin-inline: 0.25em;
+  background: var(--tp-border);
+}
+
+.tp-topic {
+  flex: 1;
+  color: var(--tp-muted);
+  font-size: 0.875em;
+  font-weight: 500;
+}
+
+.tp-head-icons {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 1em;
+  color: var(--tp-muted);
+}
+
+.tp-search {
+  inline-size: 9em;
+  padding: 0.125em 0.5em;
+  border-radius: calc(0.25em * var(--tp-r));
+  background: var(--tp-tertiary);
+  font-size: 0.875em;
+  font-weight: 500;
+}
+
+.tp-chat {
+  grid-area: chat;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  background: var(--tp-primary);
+}
+
+/* The newest messages at the bottom, the older ones cut off at the top. */
+.tp-log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-block-size: 0;
+  padding-block-end: 1.5em;
+  overflow: hidden;
 }
 
 .tp-msg {
   display: flex;
-  gap: 2.4cqi;
-}
-
-/* Its own height, not stretched to the lines beside it, so it stays round. */
-.tp-avatar {
   flex: none;
-  align-self: start;
-  inline-size: 7cqi;
-  block-size: 7cqi;
-  border-radius: 50%;
-  background: var(--tp-elevated);
+  gap: 1em;
+  margin-block-start: 1.0625em;
+  padding: 0.125em 3em 0.125em 1em;
 
-  &.is-accent {
-    background: var(--tp-accent);
+  > .tp-avatar {
+    margin-block-start: 0.125em;
   }
 }
 
-.tp-lines {
+.tp-msg-body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 1.4cqi;
-  padding-block-start: 0.6cqi;
+  align-items: flex-start;
+  min-inline-size: 0;
 }
 
+.tp-msg-top {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+}
+
+.tp-link {
+  color: var(--tp-link);
+}
+
+.tp-embed {
+  display: grid;
+  justify-items: start;
+  gap: 0.25em;
+  max-inline-size: 26em;
+  margin-block-start: 0.25em;
+  padding: 0.5em 1em 1em 0.75em;
+  border-inline-start: 0.25em solid var(--tp-accent);
+  border-radius: calc(0.25em * var(--tp-r));
+  background: var(--tp-secondary);
+}
+
+.tp-embed-site {
+  color: var(--tp-muted);
+  font-size: 0.75em;
+}
+
+.tp-embed-title {
+  color: var(--tp-link);
+  font-weight: 600;
+}
+
+.tp-embed-text {
+  font-size: 0.875em;
+}
+
+.tp-button {
+  display: grid;
+  place-items: center;
+  min-block-size: 2.25em;
+  margin-block-start: 0.5em;
+  padding: 0.125em 1.15em;
+  border-radius: calc(0.25em * var(--tp-r));
+  background: var(--tp-accent);
+  color: var(--tp-btn-text);
+  font-size: 0.875em;
+  font-weight: 500;
+}
+
+/* A thin line in the accent with "New" at its end, above the unread messages. */
 .tp-new {
   display: flex;
   align-items: center;
-  gap: 1.6cqi;
+  flex: none;
+  block-size: 0;
+  margin: 1.5em 0.875em 0.5em 1em;
+}
+
+.tp-new-line {
+  flex: 1;
+  block-size: 0.0625em;
+  background: var(--tp-accent);
+}
+
+.tp-new-pill {
+  padding-inline: 0.4em;
+  border-radius: 0 calc(0.8em * var(--tp-r)) calc(0.8em * var(--tp-r)) 0;
+  background: var(--tp-accent);
+  color: var(--tp-btn-text);
+  font-size: 0.625em;
+  font-weight: 700;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+/* A message that mentions the user: Discord's yellow, which themes do not set. */
+.tp-mentioned {
+  position: relative;
+  flex: none;
+  margin-block-start: 1.0625em;
+  background: rgb(240 177 50 / 0.1);
 
   &::before {
     content: "";
-    flex: 1;
-    block-size: 0.3cqi;
-    background: var(--tp-accent);
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 0.125em;
+    background: #f0b232;
+  }
+
+  > .tp-msg {
+    margin-block-start: 0;
   }
 }
 
-.tp-pill {
-  inline-size: 7cqi;
-  block-size: 2.4cqi;
-  border-radius: calc(0.8cqi * var(--tp-r));
-  background: var(--tp-accent);
+.tp-mention {
+  padding-inline: 0.125em;
+  border-radius: calc(0.1875em * var(--tp-r));
+  background: color-mix(in srgb, var(--tp-accent) 30%, transparent);
+  color: var(--tp-mention);
+  font-weight: 500;
 }
 
-.tp-pop {
-  position: absolute;
-  inset-block-start: 26%;
-  inset-inline-end: 4cqi;
+.tp-reactions {
   display: flex;
-  flex-direction: column;
-  gap: 1.4cqi;
-  inline-size: 22cqi;
-  padding: 2.4cqi;
-  border: 0.3cqi solid var(--tp-border);
-  border-radius: calc(1.6cqi * var(--tp-r));
-  background: var(--tp-elevated);
-  box-shadow: 0 1.6cqi 4cqi rgb(0 0 0 / 0.4);
+  gap: 0.25em;
+  margin-block-start: 0.25em;
 }
 
-.tp-btn {
+.tp-reaction {
   display: flex;
   align-items: center;
-  justify-content: center;
-  block-size: 3.6cqi;
-  margin-block-start: 0.8cqi;
-  border-radius: calc(1cqi * var(--tp-r));
-  background: var(--tp-accent);
+  gap: 0.375em;
+  padding: 0.125em 0.5em;
+  border: 0.0625em solid transparent;
+  border-radius: calc(0.5em * var(--tp-r));
+  background: var(--tp-secondary);
+  font-size: 0.875em;
+  line-height: 1.25;
 
-  .tp-btn-label {
-    block-size: 1.2cqi;
-    background: var(--tp-btn-text, var(--tp-text));
-    opacity: 1;
+  &.is-mine {
+    border-color: var(--tp-accent);
+    background: color-mix(in srgb, var(--tp-accent) 15%, transparent);
+
+    .tp-count {
+      color: var(--tp-link);
+    }
   }
 }
 
-.tp-input {
-  margin-block-start: auto;
-  padding: 2.2cqi 2.4cqi;
-  border-radius: calc(1.6cqi * var(--tp-r));
-  background: var(--tp-input, var(--tp-elevated));
+.tp-count {
+  color: var(--tp-muted);
+  font-weight: 600;
+}
+
+.tp-composer {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 1em;
+  block-size: 2.75em;
+  margin-inline: 1em;
+  padding-inline: 1em;
+  border-radius: calc(0.5em * var(--tp-r));
+  background: var(--tp-input);
+  color: var(--tp-muted);
+}
+
+.tp-plus {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 1.5em;
+  block-size: 1.5em;
+  border-radius: 50%;
+  background: var(--tp-muted);
+  color: var(--tp-input);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tp-placeholder {
+  flex: 1;
+}
+
+.tp-typing {
+  flex: none;
+  block-size: 2em;
+  padding-inline: 1.333em;
+  color: var(--tp-muted);
+  font-size: 0.75em;
+  font-weight: 500;
+  line-height: 2;
+}
+
+/* A right-click menu on a popup's color, its hovered item in the accent. Up top, beside the
+   short messages. */
+.tp-menu {
+  position: absolute;
+  inset-block-start: 0.75em;
+  inset-inline-end: 1.25em;
+  display: flex;
+  flex-direction: column;
+  inline-size: 11.5em;
+  padding: 0.375em 0.5em;
+  border: 0.0625em solid var(--tp-border);
+  border-radius: calc(0.25em * var(--tp-r));
+  background: var(--tp-elevated);
+  box-shadow: 0 0.5em 1em rgb(0 0 0 / 0.24);
+}
+
+.tp-menu-item {
+  padding: 0.43em 0.57em;
+  border-radius: calc(0.143em * var(--tp-r));
+  color: var(--tp-text);
+  font-size: 0.875em;
+  font-weight: 500;
+
+  &.is-hover {
+    background: var(--tp-accent);
+    color: var(--tp-btn-text);
+  }
+
+  &.is-danger {
+    color: var(--dnd);
+  }
+}
+
+.tp-menu-sep {
+  block-size: 0.0625em;
+  margin: 0.25em;
+  background: var(--tp-border);
+}
+
+/* The members, online then offline. */
+.tp-members {
+  grid-area: members;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125em;
+  min-block-size: 0;
+  padding-inline: 0.5em;
+  overflow: hidden;
+  background: var(--tp-secondary);
+}
+
+.tp-member {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 0.75em;
+  block-size: 2.75em;
+  padding-inline: 0.5em;
+
+  .tp-avatar {
+    font-size: 0.8em;
+  }
+
+  &.is-offline {
+    opacity: 0.35;
+  }
+}
+
+.tp-member-text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  line-height: 1.2;
+}
+
+.tp-member-name {
+  font-weight: 500;
+}
+
+/* Last, over the rules above. */
+@container (width < 36rem) {
+  .tp-app {
+    grid-template:
+      "rail side head" 3em
+      "rail side chat" minmax(0, 1fr) / 4.5em 14em minmax(0, 1fr);
+    font-size: calc(100cqi / 56);
+  }
+
+  .tp-members {
+    display: none;
+  }
 }
 
 @media (forced-colors: active) {
