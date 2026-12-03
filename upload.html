@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0b0d">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://assets.ultracord.dev; img-src 'self' data:; font-src 'self'; style-src 'self'; script-src 'self' https://assets.ultracord.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Upload a theme: Ultracord</title>
+  <meta name="description" content="Put your Sunbird theme on Ultracord: check your .theme.css against the store's rules, see it in Discord, then open the pull request on GitHub in one click.">
+  <meta property="og:title" content="Upload a theme to Ultracord">
+  <meta property="og:description" content="Check your .theme.css, see it in Discord, then open the pull request in one click.">
+  <meta property="og:image" content="https://ultracord.dev/assets/ultracord-icon-512.png">
+  <meta property="og:url" content="https://ultracord.dev/upload.html">
+  <link rel="icon" href="favicon.ico" sizes="48x48">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preload" href="fonts/anton-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script src="upload.js" type="module"></script>
+</head>
+<body>
+  <a class="skip-link visually-hidden" href="#main-title">Skip to content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="site-logo" href="./">
+        <img src="favicon.svg" width="40" height="40" alt="">
+        <span class="wordmark">Ultra<span>cord</span></span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">
+          <span class="menu-icon" aria-hidden="true"></span>
+          <span>Menu</span>
+        </button>
+        <ul id="site-menu" class="site-menu" popover="auto">
+          <li><a href="./">Themes</a></li>
+          <li><a href="create.html">Create</a></li>
+          <li><a href="upload.html" aria-current="page">Upload</a></li>
+          <li><a href="https://discord.gg/4bGBcUesCu">Discord</a></li>
+          <li><a class="nav-support" href="https://ko-fi.com/acasamit">
+            <svg class="nav-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+              <path d="M8 2.5c-.8 1 .8 1.6 0 2.8M12 2.5c-.8 1 .8 1.6 0 2.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M3.5 8h14v4.5a6.5 6.5 0 0 1-6.5 6.5h-1a6.5 6.5 0 0 1-6.5-6.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M17.5 10h1.25a2.75 2.75 0 0 1 0 5.5H17" fill="none" stroke="currentColor" stroke-width="2"/>
+              <path d="M10.5 16s-3.2-1.9-3.2-3.9a1.6 1.6 0 0 1 3.2-.5 1.6 1.6 0 0 1 3.2.5c0 2-3.2 3.9-3.2 3.9z" fill="currentColor"/>
+            </svg>
+            Support</a></li>
+          <li><a href="https://github.com/acasamit/ultracord">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-head" aria-labelledby="main-title">
+      <h1 id="main-title" tabindex="-1">Upload a theme</h1>
+      <p class="lead">Themes join Ultracord through a pull request on GitHub. Give your <code>.theme.css</code> here: it goes through the store's checks and shows in Discord, then one button opens GitHub with the file ready to send.</p>
+      <p>No file yet? Make one in the <a href="create.html">theme maker</a>, whose Propose button does the same. Writing one by hand? <a href="https://github.com/acasamit/ultracord/blob/main/themes/README.md">The theme format</a> has every rule.</p>
+      <noscript><p class="status">This page needs JavaScript. You can still <a href="https://github.com/acasamit/ultracord/new/main/themes">add your file on GitHub</a> as <code>themes/&lt;name&gt;/&lt;name&gt;.theme.css</code>.</p></noscript>
+    </section>
+
+    <div class="upload">
+      <section class="upload-file" aria-labelledby="file-title">
+        <h2 id="file-title">Your file</h2>
+        <label id="drop" class="drop">
+          <input id="theme-file" class="drop-input" type="file" accept=".css,text/css">
+          <strong>Drop your <code>.theme.css</code> here</strong>
+          <span>or click to pick it</span>
+        </label>
+        <div class="field">
+          <label for="theme-code">Or paste its code</label>
+          <textarea id="theme-code" class="code-input" rows="9" spellcheck="false" autocomplete="off" autocapitalize="none" placeholder="/**&#10; * @name My Theme&#10; * …"></textarea>
+        </div>
+      </section>
+
+      <div class="upload-side">
+        <div id="preview" class="upload-preview">
+          <fieldset id="preview-modes" class="segmented preview-modes" hidden>
+            <legend class="visually-hidden">Preview</legend>
+            <div class="segmented-options">
+              <label><input type="radio" name="preview-mode" value="main" checked> Dark</label>
+              <label><input type="radio" name="preview-mode" value="light"> Light</label>
+            </div>
+          </fieldset>
+          <p id="preview-note" class="help">Discord's own colors, until you give a file.</p>
+        </div>
+      </div>
+
+      <section id="result" class="upload-result" aria-labelledby="result-title" hidden>
+        <h2 id="result-title">The checks</h2>
+        <p class="file-name">It goes in <code id="target"></code></p>
+        <p id="verdict" class="verdict" role="status"></p>
+        <ul id="problems" class="problems"></ul>
+        <div id="notes-box" hidden>
+          <h3>For the reviewer</h3>
+          <p class="help">These do not block it: a maintainer just looks at them before the merge.</p>
+          <ul id="notes" class="notes"></ul>
+        </div>
+        <p class="actions">
+          <a id="send" class="button" target="_blank" rel="noopener" aria-disabled="true" aria-describedby="send-status">Open the pull request</a>
+        </p>
+        <p id="send-status" class="status" role="status"></p>
+      </section>
+    </div>
+
+    <section id="steps" class="section upload-help" aria-labelledby="steps-title">
+      <h2 id="steps-title">Then on GitHub</h2>
+      <ol class="try-steps upload-steps">
+        <li>Press <strong>Open the pull request</strong> above. GitHub opens in a new tab: sign in, or make a free account.</li>
+        <li>If GitHub asks, press <strong>Fork this repository</strong>. That makes your own copy of the store, where your file goes first.</li>
+        <li>Your file is already in the editor. If it comes up empty, paste the code (it is copied when you press the button) and type the path shown above in the name box.</li>
+        <li>Press <strong>Commit changes…</strong>, then <strong>Propose changes</strong>.</li>
+        <li>Press <strong>Create pull request</strong>, tick the checklist, add a screenshot of Discord with your theme if you can, and press <strong>Create pull request</strong> again.</li>
+        <li>The store runs the same checks as this page, then a maintainer reviews it. Once it is merged, your theme shows up on this site a few minutes later. Any question comes as a comment on your pull request.</li>
+      </ol>
+
+      <h3>Updating your theme</h3>
+      <p>Raise <code>@version</code> in your file (1.0.0 to 1.0.1, say) and give it here again. The button then opens your theme's file on GitHub: select everything in the editor, paste the new code, and go on from step 4.</p>
+
+      <h3>Stuck?</h3>
+      <p>Ask in the help forum of <a href="https://discord.gg/4bGBcUesCu">our Discord</a>, we will get your theme in.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Ultracord is not affiliated with Discord or the Sunbird project.</p>
+    <p><a href="https://discord.gg/4bGBcUesCu">Discord</a> · <a href="https://github.com/acasamit/ultracord">Source on GitHub</a> · <a href="https://github.com/acasamit/ultracord/blob/main/LICENSE">GPL-3.0</a> · <a href="https://ko-fi.com/acasamit">Support on Ko-fi</a></p>
+  </footer>
+</body>
+</html>

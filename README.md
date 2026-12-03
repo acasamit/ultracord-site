@@ -12,6 +12,9 @@ Plain HTML, CSS and JavaScript modules, no build step. The theme catalog is read
 - `create.html` and `create.js`: the theme maker. It runs the same readability checks as the store
   and proposes a theme by opening GitHub's new file page with the file filled in.
   `create.html?from=<name>` starts from a theme of the store.
+- `upload.html` and `upload.js`: for a `.theme.css` made elsewhere. It runs the store's own checks,
+  `theme-check.js` from assets.ultracord.dev, shows the theme in the preview and opens the pull
+  request, or the theme's file on GitHub for an update.
 - `site.js`: the navigation and copy buttons, on every page. `theme-kit.js`: the theme catalog,
   cards, the Discord sketch and the contrast rules, shared by the pages.
 

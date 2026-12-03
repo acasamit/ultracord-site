@@ -3,7 +3,7 @@
 // `.theme.css` to download or propose as a pull request.
 import './site.js';
 import {
-  COLORS, CONTRAST, DISCORD, DISCORD_LIGHT, FINE, contrast, element, fetchThemes, look, paintSketch, saveFile, sketch,
+  COLORS, CONTRAST, DISCORD, DISCORD_LIGHT, FINE, contrast, element, fetchThemes, look, paintSketch, saveFile, sketch, slug,
 } from './theme-kit.js';
 
 const NEW_FILE = 'https://github.com/acasamit/ultracord/new/main';
@@ -134,11 +134,6 @@ function fill() {
 /* The theme as typed, and its file. */
 
 const oneLine = (text) => text.replace(/\*\//g, '').replace(/\s+/g, ' ').trim();
-
-function slug(text) {
-  return text.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-}
 
 /** The theme in the catalog's shape, which the sketch and the checks read. */
 function theme() {

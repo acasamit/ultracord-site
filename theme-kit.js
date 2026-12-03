@@ -103,6 +103,12 @@ export function element(tag, props = {}, ...children) {
   return node;
 }
 
+/** A theme's folder and file name from its title: "Rosé Pine" gives `rose-pine`. */
+export function slug(text) {
+  return text.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
 /** A local preview can point a fetch at a sample file, like `?themes=./sample.json`. */
 export function source(param, fallback) {
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
