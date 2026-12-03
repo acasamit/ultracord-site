@@ -771,7 +771,7 @@ main {
   &.is-active {
     border-radius: calc(1em * var(--tp-r));
     background: var(--tp-accent);
-    color: var(--tp-btn-text);
+    color: var(--tp-on-accent, var(--tp-btn-text));
 
     &::before {
       block-size: 2.5em;
@@ -1064,7 +1064,7 @@ main {
   margin-block-start: 0.5em;
   padding: 0.125em 1.15em;
   border-radius: calc(0.25em * var(--tp-r));
-  background: var(--tp-accent);
+  background: var(--tp-btn, var(--tp-accent));
   color: var(--tp-btn-text);
   font-size: 0.875em;
   font-weight: 500;
@@ -1089,7 +1089,7 @@ main {
   padding-inline: 0.4em;
   border-radius: 0 calc(0.8em * var(--tp-r)) calc(0.8em * var(--tp-r)) 0;
   background: var(--tp-accent);
-  color: var(--tp-btn-text);
+  color: var(--tp-on-accent, var(--tp-btn-text));
   font-size: 0.625em;
   font-weight: 700;
   line-height: 1.6;
@@ -1222,7 +1222,7 @@ main {
 
   &.is-hover {
     background: var(--tp-accent);
-    color: var(--tp-btn-text);
+    color: var(--tp-on-accent, var(--tp-btn-text));
   }
 
   &.is-danger {

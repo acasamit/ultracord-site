@@ -79,14 +79,16 @@ const readableOn = (hex) => (contrast('#ffffff', hex) >= contrast('#111214', hex
 
 /**
  * Discord colors a theme can also set one by one, over what the broad colors give them: the token,
- * a short name, what it paints, and what Sunbird gives it otherwise.
+ * a short name, what it paints, and what Sunbird gives it otherwise (from the broad colors and the
+ * fine ones above it).
  */
 export const FINE = [
   ['text-link', 'Links', 'Links in messages', (c) => c['accent-color']],
   ['header-primary', 'Headings', 'Titles and other strong text', (c, light) => shift(c['text-normal'], light ? -0.06 : 0.06)],
   ['mention-foreground', 'Mentions', 'The @name in a mention', (c) => c['accent-color']],
   ['channeltextarea-background', 'Message box', 'Where you type', (c) => mix(c['bg-primary'], c['bg-elevated'], 0.65)],
-  ['button-filled-brand-text', 'Button text', 'Text on accent buttons', (c) => readableOn(c['accent-color'])],
+  ['button-filled-brand-background', 'Buttons', 'Filled buttons, like Join or Send', (c) => c['accent-color']],
+  ['button-filled-brand-text', 'Button text', 'Text on filled buttons', (c, light, fine) => readableOn(fine['button-filled-brand-background'])],
 ];
 
 // The store's readability rules, the same as `tools/themes.mjs` in the store's repository: text
@@ -145,7 +147,8 @@ export function look(t, mode = 'main') {
   const colors = { ...(light ? DISCORD_LIGHT : DISCORD) };
   for (const key of Object.keys(colors)) colors[key] = set(version.colors, key) ?? colors[key];
   const base = Object.fromEntries(Object.entries(colors).map(([key, value]) => [key, value.slice(0, 7)]));
-  const fine = Object.fromEntries(FINE.map(([key, , , derive]) => [key, set(version.tokens, key) ?? derive(base, light)]));
+  const fine = {};
+  for (const [key, , , derive] of FINE) fine[key] = set(version.tokens, key) ?? derive(base, light, fine);
   return { colors, fine, light };
 }
 
@@ -289,7 +292,14 @@ export function sketch(t) {
 /** Repaints a sketch, for live previews, in the light version with `mode` "light". */
 export function paintSketch(root, t, mode) {
   const { colors, fine } = look(t, mode);
+  // The theme's button text suits the accent while the buttons are the accent. Once they have their
+  // own color, what else is painted in the accent takes the text that reads best on it.
+  const button = fine['button-filled-brand-background'];
+  const same = button.slice(0, 7).toLowerCase() === colors['accent-color'].slice(0, 7).toLowerCase();
+  const onAccent = same ? fine['button-filled-brand-text'] : readableOn(colors['accent-color']);
   const vars = {
+    '--tp-btn': button,
+    '--tp-on-accent': onAccent,
     '--tp-link': fine['text-link'],
     '--tp-header': fine['header-primary'],
     '--tp-mention': fine['mention-foreground'],
