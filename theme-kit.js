@@ -353,13 +353,13 @@ export const isLight = (t) => look(t).light;
 /** Whether the theme shows under the "dark" or "light" filter: one that follows Discord's mode is both. */
 export const fits = (t, tone) => tone === 'all' || Boolean(t.light) || (tone === 'light') === isLight(t);
 
-/** For a port of someone else's palette: a link to the original and its license. */
+/** For a port of someone else's palette or shader: a link to the original and its license. */
 export function credit(t) {
   if (typeof t.source !== 'string' || !t.source.startsWith('https://')) return [];
   const license = typeof t.license === 'string' ? t.license : '';
   const short = license.split(',')[0].trim();
   return [element('li', { title: license },
-    element('a', { href: t.source, rel: 'noopener', textContent: 'Original palette' }),
+    element('a', { href: t.source, rel: 'noopener', textContent: t.shader ? 'Original shader' : 'Original palette' }),
     short ? ` (${short})` : '')];
 }
 

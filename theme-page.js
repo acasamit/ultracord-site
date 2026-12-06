@@ -122,7 +122,7 @@ function show(t, stats) {
     ['Reacts to', reacts(t.shader)],
     ['Status', t.comingSoon ? 'Coming soon' : null],
     ['Size', typeof t.size === 'number' ? `${t.size.toLocaleString('en')} bytes` : null],
-    ['Palette', original],
+    [t.shader ? 'Shader' : 'Palette', original],
     ['License', original && typeof t.license === 'string' ? t.license : null],
     ['SHA-256', typeof t.sha256 === 'string' ? element('code', { title: t.sha256, textContent: `${t.sha256.slice(0, 16)}…` }) : null],
   ]));
