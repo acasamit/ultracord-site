@@ -2276,28 +2276,31 @@ button.button {
 }
 
 /* A shader theme's preview: a desktop wallpaper, the shader over it, then Discord, whose
-   see-through backgrounds let it show. Without WebGPU, a still glow in the theme's accent. */
+   see-through backgrounds let it show. Where the shader cannot run, a still of it, or a glow in
+   the theme's accent while there is none. */
 .tp.has-shader {
   background:
     radial-gradient(ellipse 70% 60% at 72% 28%, color-mix(in srgb, var(--tp-accent) 38%, transparent), transparent 70%),
     radial-gradient(ellipse 60% 50% at 18% 88%, color-mix(in srgb, var(--tp-accent) 18%, transparent), transparent 70%),
     #07080c;
-
-  .tp-app {
-    background: var(--tp-primary);
-  }
 }
 
 .tp-desktop,
-.tp-shader {
+.tp-shader,
+.tp-still {
   position: absolute;
   inset: 0;
 }
 
-.tp-shader {
+.tp-shader,
+.tp-still {
   display: block;
   inline-size: 100%;
   block-size: 100%;
+}
+
+.tp-still {
+  object-fit: cover;
 }
 
 /* Where the shader is see-through the desktop shows, blurred with `@backdrop blur`. */
@@ -2315,7 +2318,9 @@ button.button {
   filter: blur(2.5cqi) saturate(1.15);
 }
 
-.tp.is-still :is(.tp-desktop, .tp-shader) {
+.tp.has-shader:not(.is-live, .has-still) .tp-desktop,
+.tp.is-still .tp-shader,
+.tp.is-live .tp-still {
   display: none;
 }
 
@@ -2360,4 +2365,229 @@ button.button {
 
 .theme-preview > .help {
   margin-block-start: 0.75rem;
+}
+
+/* Under the preview: what the shader reacts to, or the dark and light switch, then the button
+   that fills the screen with it. */
+.preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block-start: 1rem;
+
+  .shader-controls,
+  .preview-modes {
+    margin: 0;
+  }
+}
+
+.preview-name {
+  display: none;
+}
+
+.preview-full {
+  margin-inline-start: auto;
+}
+
+/* Full screen, or a layer over the page where the browser has none: the bar on top, then Discord
+   at about its real size, which takes the mouse. */
+html.has-full-preview {
+  overflow: hidden;
+}
+
+.preview-stage.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--ink);
+
+  .preview-bar {
+    order: -1;
+    align-items: center;
+    gap: 0.625rem 1.25rem;
+    margin: 0;
+    padding: 0.625rem var(--gutter);
+    border-block-end: 1px solid var(--line);
+  }
+
+  .preview-name {
+    display: block;
+    margin: 0;
+    font-family: var(--display);
+    font-size: 1.375rem;
+    font-style: italic;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .shader-hint {
+    display: none;
+  }
+
+  .tp {
+    aspect-ratio: auto;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .tp-app {
+    font-size: clamp(13px, 100cqi / 85, 18px);
+    pointer-events: auto;
+  }
+}
+
+@media (width < 40rem) {
+  .preview-stage.is-full .preview-name {
+    display: none;
+  }
+}
+
+/* A narrower screen leaves out the members, a phone the channels too. */
+@container (width < 60rem) {
+  .preview-stage.is-full {
+    .tp-app {
+      grid-template:
+        "rail side head" 3em
+        "rail side chat" minmax(0, 1fr) / 4.5em 14em minmax(0, 1fr);
+      font-size: clamp(12px, 100cqi / 56, 16px);
+    }
+
+    .tp-members {
+      display: none;
+    }
+  }
+}
+
+@container (width < 36rem) {
+  .preview-stage.is-full {
+    .tp-app {
+      grid-template:
+        "rail head" 3em
+        "rail chat" minmax(0, 1fr) / 4.5em minmax(0, 1fr);
+      font-size: calc(100cqi / 36);
+    }
+
+    .tp-side {
+      display: none;
+    }
+  }
+}
+
+/* What Discord does under the mouse. */
+.preview-stage.is-full {
+  .tp-chan,
+  .tp-guild,
+  .tp-guild-name,
+  .tp-voice,
+  .tp-member,
+  .tp-menu-item,
+  .tp-reaction,
+  .tp-button,
+  .tp-link,
+  .tp-mention,
+  .tp-embed-title,
+  .tp-plus,
+  .tp-head-icons .tp-icon,
+  .tp-composer .tp-icon,
+  .tp-me .tp-icon {
+    cursor: pointer;
+  }
+
+  .tp-composer,
+  .tp-search {
+    cursor: text;
+  }
+
+  .tp-guild {
+    transition: border-radius 0.15s, background-color 0.15s, color 0.15s;
+
+    &::before {
+      transition: block-size 0.15s;
+    }
+
+    &:hover {
+      border-radius: calc(1em * var(--tp-r));
+      background: var(--tp-accent);
+      color: var(--tp-on-accent, var(--tp-btn-text));
+    }
+
+    &:hover:not(.is-active, .is-add)::before {
+      block-size: 1.25em;
+    }
+
+    &.is-add:hover {
+      background: var(--online);
+      color: #fff;
+    }
+  }
+
+  .tp-voice {
+    border-radius: calc(0.25em * var(--tp-r));
+  }
+
+  .tp-chan:not(.is-active):hover,
+  .tp-voice:hover,
+  .tp-member:hover {
+    background: color-mix(in srgb, var(--tp-elevated) 55%, transparent);
+    color: var(--tp-header);
+  }
+
+  .tp-guild-name:hover {
+    background: color-mix(in srgb, var(--tp-elevated) 40%, transparent);
+  }
+
+  .tp-msg:hover {
+    background: color-mix(in srgb, var(--tp-tertiary) 30%, transparent);
+  }
+
+  .tp-member {
+    border-radius: calc(0.25em * var(--tp-r));
+
+    &:hover {
+      opacity: 1;
+    }
+  }
+
+  .tp-menu:hover .tp-menu-item.is-hover:not(:hover) {
+    background: none;
+    color: var(--tp-text);
+  }
+
+  .tp-menu-item:hover {
+    background: var(--tp-accent);
+    color: var(--tp-on-accent, var(--tp-btn-text));
+
+    &.is-danger {
+      background: var(--dnd);
+      color: #fff;
+    }
+  }
+
+  .tp-reaction:not(.is-mine):hover {
+    border-color: color-mix(in srgb, var(--tp-muted) 60%, transparent);
+  }
+
+  .tp-button:hover {
+    background: color-mix(in srgb, var(--tp-btn, var(--tp-accent)), #000 15%);
+  }
+
+  .tp-link:hover,
+  .tp-embed-title:hover {
+    text-decoration: underline;
+  }
+
+  .tp-mention:hover {
+    background: var(--tp-accent);
+    color: var(--tp-on-accent, var(--tp-btn-text));
+  }
+
+  .tp-head-icons .tp-icon:hover,
+  .tp-composer .tp-icon:hover,
+  .tp-me .tp-icon:hover {
+    color: var(--tp-header);
+  }
 }

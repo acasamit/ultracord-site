@@ -8,7 +8,8 @@ Plain HTML, CSS and JavaScript modules, no build step. The theme catalog is read
 
 - `index.html` and `themes.js`: the home page, every theme with a search box, a sort order and a
   dark or light filter. `themes.html` is the old address and sends there.
-- `theme.html` and `theme-page.js`: one theme's page, as `theme.html?name=<name>`.
+- `theme.html` and `theme-page.js`: one theme's page, as `theme.html?name=<name>`, with a full
+  screen preview that reacts to the mouse as Discord does.
 - `create.html` and `create.js`: the theme maker. It runs the same readability checks as the store
   and proposes a theme by opening GitHub's new file page with the file filled in.
   `create.html?from=<name>` starts from a theme of the store.
@@ -18,7 +19,8 @@ Plain HTML, CSS and JavaScript modules, no build step. The theme catalog is read
 - `site.js`: the navigation and copy buttons, on every page. `theme-kit.js`: the theme catalog,
   cards, the Discord sketch and the contrast rules, shared by the pages.
 - `shader-preview.js`: runs a shader theme's WGSL through WebGPU behind the sketch, fed what
-  Sunbird gives it, with buttons on the theme page that set off Discord's events.
+  Sunbird gives it, with buttons on the theme page that set off Discord's events. Where the
+  browser has no WebGPU, like most phones, it shows the theme's still instead.
 
 The pages repeat the same header and footer, so a change to the menu goes in each of them.
 

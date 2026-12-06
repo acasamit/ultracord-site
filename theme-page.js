@@ -15,6 +15,9 @@ const GISCUS = {
 const SOURCE = 'https://github.com/acasamit/ultracord/blob/main/themes/';
 const EDIT = 'M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3zM13.5 8.5l3 3';
 // GitHub's mark (Octicons, MIT).
+// Arrows out to the corners, and back in.
+const EXPAND = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';
+const COLLAPSE = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5';
 const GITHUB = 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z';
 
 const status = document.getElementById('theme-status');
@@ -176,33 +179,111 @@ function controls(shader, live) {
 }
 
 /**
- * The sketch, with the theme's shader running behind it, and a switch between the dark and light
- * versions of a theme that has both.
+ * The sketch, with the theme's shader running behind it or a switch between the dark and light
+ * versions of a theme that has both, and a button that fills the screen with it.
  */
 function preview(t) {
   const drawn = sketch(t);
+  const tools = [];
+  let note = null;
   if (t.shader) {
-    const note = element('p', { className: 'help', hidden: true });
+    note = element('p', { className: 'help', hidden: true });
     let panel = null;
     const live = shaderPreview(drawn, t.shader, {
       sharp: true,
       onError: (message) => {
-        note.textContent = message;
+        const said = /[.!?]$/.test(message) ? message : `${message}.`;
+        note.textContent = t.shader.still ? `${said} Here is a still of it instead.` : message;
         note.hidden = false;
         panel?.remove();
       },
     });
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) panel = controls(t.shader, live);
-    return [drawn, ...(panel ? [panel] : []), note];
+    if (panel) tools.push(panel);
+  } else if (t.light) {
+    tools.push(modes(drawn, t));
   }
-  if (!t.light) return [drawn];
+  const stage = element('div', { className: 'preview-stage' }, drawn);
+  stage.append(element('div', { className: 'preview-bar' },
+    element('p', { className: 'preview-name', textContent: t.title }), ...tools, fullScreen(stage)));
+  clickable(drawn);
+  return note ? [stage, note] : [stage];
+}
+
+/** The switch between the dark and light versions of a theme. */
+function modes(drawn, t) {
   const option = (value, label, checked) => element('label', {},
     element('input', { type: 'radio', name: 'preview-mode', value, checked }), ` ${label}`);
-  const modes = element('fieldset', { className: 'segmented preview-modes' },
+  const fieldset = element('fieldset', { className: 'segmented preview-modes' },
     element('legend', { className: 'visually-hidden', textContent: 'Preview' }),
     element('div', { className: 'segmented-options' }, option('main', 'Dark', true), option('light', 'Light', false)));
-  modes.addEventListener('change', (event) => paintSketch(drawn, t, event.target.value));
-  return [drawn, modes];
+  fieldset.addEventListener('change', (event) => paintSketch(drawn, t, event.target.value));
+  return fieldset;
+}
+
+/**
+ * The button that fills the screen with the preview: the browser's full screen where it has one,
+ * else a layer over the page, as on an iPhone. Escape leaves either.
+ */
+function fullScreen(stage) {
+  const label = element('span', { textContent: 'Full screen' });
+  let icon = svgIcon(EXPAND, { className: 'button-icon' });
+  const button = element('button', { type: 'button', className: 'button button-small button-ghost preview-full' }, icon, label);
+  const full = () => stage.classList.contains('is-full');
+  const set = (on) => {
+    stage.classList.toggle('is-full', on);
+    document.documentElement.classList.toggle('has-full-preview', on);
+    label.textContent = on ? 'Exit full screen' : 'Full screen';
+    const next = svgIcon(on ? COLLAPSE : EXPAND, { className: 'button-icon' });
+    icon.replaceWith(next);
+    icon = next;
+  };
+  button.addEventListener('click', () => {
+    if (!full()) {
+      set(true);
+      if (document.fullscreenEnabled) stage.requestFullscreen().catch(() => {});
+    } else if (document.fullscreenElement === stage) {
+      document.exitFullscreen().catch(() => set(false));
+    } else {
+      set(false);
+    }
+  });
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && full()) set(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && full() && !document.fullscreenElement) set(false);
+  });
+  return button;
+}
+
+/**
+ * In full screen the sketch takes the mouse, and a click does what it would in Discord: opens a
+ * channel or a server, adds or takes back a reaction.
+ */
+function clickable(drawn) {
+  const head = drawn.querySelector('.tp-head-name');
+  const placeholder = drawn.querySelector('.tp-placeholder');
+  const pick = (selector, target) => {
+    for (const node of drawn.querySelectorAll(`${selector}.is-active`)) node.classList.remove('is-active');
+    target.classList.remove('is-unread');
+    target.classList.add('is-active');
+  };
+  drawn.querySelector('.tp-app').addEventListener('click', (event) => {
+    const target = event.target.closest('.tp-chan, .tp-guild, .tp-reaction');
+    if (target?.matches('.tp-chan') && target.querySelector('.tp-hash')) {
+      pick('.tp-chan', target);
+      const channel = target.querySelector('.tp-chan-name').textContent;
+      head.textContent = channel;
+      placeholder.textContent = `Message #${channel}`;
+    } else if (target?.matches('.tp-guild:not(.is-home, .is-add)')) {
+      pick('.tp-guild', target);
+    } else if (target?.matches('.tp-reaction')) {
+      const count = target.querySelector('.tp-count');
+      const mine = target.classList.toggle('is-mine');
+      count.textContent = String(Number(count.textContent) + (mine ? 1 : -1));
+    }
+  });
 }
 
 /** The giscus thread for this theme, loaded once the section comes near so a quick visit never reaches GitHub. */

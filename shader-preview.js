@@ -1,8 +1,8 @@
 // A theme's background shader, live behind the Discord sketch. Its WGSL runs through WebGPU with
 // what Sunbird gives it in `sunbird` (crates/runtime-desktop/src/gpui_theme/shader.rs), so it
 // looks as it does behind Discord: the time, the mouse over the preview, the date, and Discord's
-// events, which the theme page lets you set off by hand. Without WebGPU the sketch keeps a still
-// glow in the theme's accent.
+// events, which the theme page lets you set off by hand. Where it cannot run, such as on most
+// phones, the sketch shows a still of the shader from the store, or a glow in the theme's accent.
 
 // Appended after the theme's code, as Sunbird does, so its line numbers stay the theme's.
 const PRELUDE = `
@@ -60,9 +60,6 @@ const EVENTS = ['message', 'mention', 'dm', 'sent', 'typing', 'voice_changed'];
 // `sunbird` in floats: 112 bytes, `date` and `audio` on 16 bytes as WGSL lays out a vec4f.
 const FLOATS = 28;
 const AT = { mouse: 2, time: 4, scale: 5, focused: 6, mouseDown: 7, events: 8, inVoice: 14, messages: 15, frame: 16, date: 20, audio: 24 };
-// The sketch is laid out as a Discord window this many pixels wide, a narrow one in cards.
-const WINDOW = 1120;
-const NARROW = 896;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 let gpu = null;
@@ -135,12 +132,23 @@ export function shaderPreview(root, shader, { host = root, sharp = false, onErro
   let failed = false;
   let visible = false;
 
+  let scale = 1;
+  let picture = null;
+
   const preview = {
     fail(message) {
       if (failed) return;
       failed = true;
       shown.delete(preview);
       root.classList.add('is-still');
+      // Where the shader cannot run, like on most phones, a still of it from the store.
+      if (shader.still && !picture) {
+        picture = Object.assign(document.createElement('img'), { className: 'tp-still', alt: '', loading: 'lazy', decoding: 'async' });
+        picture.addEventListener('load', () => root.classList.add('has-still'));
+        picture.addEventListener('error', () => picture.remove());
+        picture.src = shader.still;
+        desktop.after(picture);
+      }
       onError(message);
     },
     draw(now) {
@@ -150,15 +158,22 @@ export function shaderPreview(root, shader, { host = root, sharp = false, onErro
     },
   };
 
+  // Pixels per CSS pixel: up to 1.5 for `sharp`, fewer on a big preview, such as full screen, so
+  // a heavy shader keeps its frame rate.
   const sizes = () => {
-    const width = Math.max(1, Math.round(canvas.clientWidth * Math.min(devicePixelRatio, sharp ? 1.5 : 1) * share));
-    const height = Math.max(1, Math.round(canvas.clientHeight * Math.min(devicePixelRatio, sharp ? 1.5 : 1) * share));
+    const area = canvas.clientWidth * canvas.clientHeight || 1;
+    const ratio = Math.min(devicePixelRatio, sharp ? 1.5 : 1, Math.sqrt((sharp ? 2.4e6 : 0.4e6) / area));
+    const width = Math.max(1, Math.round(canvas.clientWidth * ratio * share));
+    const height = Math.max(1, Math.round(canvas.clientHeight * ratio * share));
     return [width, height];
   };
 
   /** Fits the canvas to the preview, and says whether it changed. */
   function resize() {
     const [width, height] = sizes();
+    // The sketch is Discord at 16 pixels to its em, so its font size says how far it is scaled.
+    const em = parseFloat(getComputedStyle(root.querySelector('.tp-app') ?? root).fontSize) || 16;
+    scale = (width / (canvas.clientWidth || 1)) * (em / 16);
     if (canvas.width === width && canvas.height === height && (!stateful || textures.length)) return false;
     canvas.width = width;
     canvas.height = height;
@@ -182,8 +197,7 @@ export function shaderPreview(root, shader, { host = root, sharp = false, onErro
     const { width, height } = canvas;
     const date = new Date();
     const mouse = signals.mouse ?? [0.62, 0.38];
-    uniforms.set([width, height, mouse[0] * width, mouse[1] * height, t,
-      width / (root.clientWidth < 576 ? NARROW : WINDOW), 1, signals.down]);
+    uniforms.set([width, height, mouse[0] * width, mouse[1] * height, t, scale, 1, signals.down]);
     EVENTS.forEach((event, i) => {
       uniforms[AT.events + i] = event in fired ? Math.min(NEVER, Math.max(0, now - fired[event])) : NEVER;
     });
@@ -212,6 +226,7 @@ export function shaderPreview(root, shader, { host = root, sharp = false, onErro
     }
     pass(context.getCurrentTexture().createView(), pipelines.main, binds[current]);
     gpuDevice.queue.submit([encoder.finish()]);
+    if (!frames) root.classList.add('is-live');
     frames++;
   }
 
@@ -349,7 +364,8 @@ export function shaderPreview(root, shader, { host = root, sharp = false, onErro
       context?.unconfigure();
       desktop.remove();
       canvas.remove();
-      root.classList.remove('has-shader', 'is-blurred', 'is-still');
+      picture?.remove();
+      root.classList.remove('has-shader', 'is-blurred', 'is-still', 'is-live', 'has-still');
     },
   };
 }
