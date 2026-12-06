@@ -77,6 +77,17 @@ function mix(a, b, t) {
   return hexOf(out[3] < 1 ? out : out.slice(0, 3));
 }
 
+/**
+ * `hex` as opaque as Discord draws it. A see-through surface hides more of what is under it in
+ * Discord than in a browser: measured on Power and Lava, it acts as if its opacity went through
+ * sRGB's curve, so 16% looks like 44%.
+ */
+function drawn(hex) {
+  const a = alphaOf(hex);
+  if (a >= 1) return hex;
+  return hexOf([...rgbOf(hex), a <= 0.0031308 ? a * 12.92 : 1.055 * a ** (1 / 2.4) - 0.055]);
+}
+
 /** White or near black, whichever reads better on `hex`. */
 const readableOn = (hex) => (contrast('#ffffff', hex) >= contrast('#111214', hex) ? '#ffffff' : '#111214');
 
@@ -358,11 +369,11 @@ export function paintSketch(root, t, mode) {
     '--tp-link': fine['text-link'],
     '--tp-header': fine['header-primary'],
     '--tp-mention': fine['mention-foreground'],
-    '--tp-input': fine['channeltextarea-background'],
+    '--tp-input': drawn(fine['channeltextarea-background']),
     '--tp-btn-text': fine['button-filled-brand-text'],
-    '--tp-tertiary': colors['bg-tertiary'],
-    '--tp-secondary': colors['bg-secondary'],
-    '--tp-primary': colors['bg-primary'],
+    '--tp-tertiary': drawn(colors['bg-tertiary']),
+    '--tp-secondary': drawn(colors['bg-secondary']),
+    '--tp-primary': drawn(colors['bg-primary']),
     '--tp-elevated': colors['bg-elevated'],
     '--tp-accent': colors['accent-color'],
     '--tp-text': colors['text-normal'],
