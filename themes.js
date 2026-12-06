@@ -55,7 +55,7 @@ async function load() {
     const themes = await fetchThemes();
     entries = themes.map((theme, rank) => {
       const item = themeCard(theme);
-      item.dataset.search = `${theme.title} ${theme.description} ${theme.author}`.toLowerCase();
+      item.dataset.search = `${theme.title} ${theme.description} ${theme.author}${theme.shader ? ' animated shader' : ''}`.toLowerCase();
       return { theme, item, rank };
     });
     list.replaceChildren(...entries.map((entry) => entry.item));

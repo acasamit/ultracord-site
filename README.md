@@ -17,6 +17,8 @@ Plain HTML, CSS and JavaScript modules, no build step. The theme catalog is read
   request, or the theme's file on GitHub for an update.
 - `site.js`: the navigation and copy buttons, on every page. `theme-kit.js`: the theme catalog,
   cards, the Discord sketch and the contrast rules, shared by the pages.
+- `shader-preview.js`: runs a shader theme's WGSL through WebGPU behind the sketch, fed what
+  Sunbird gives it, with buttons on the theme page that set off Discord's events.
 
 The pages repeat the same header and footer, so a change to the menu goes in each of them.
 

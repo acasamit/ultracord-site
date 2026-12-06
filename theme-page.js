@@ -2,7 +2,8 @@
 // betterdiscord.app: the title with who made it and a rating badge, then the preview with an
 // Actions and About sidebar, then how to use it and the comments.
 import './site.js';
-import { STAT_ICONS, countText, downloadLink, element, fetchThemes, isLight, paintSketch, palette, rating, sketch, svgIcon, themeStats } from './theme-kit.js';
+import { shaderPreview } from './shader-preview.js';
+import { STAT_ICONS, countText, downloadLink, element, fetchThemes, isLight, paintSketch, palette, rating, sketch, soonTag, svgIcon, themeStats } from './theme-kit.js';
 
 // Comments and reactions live in the store repository's GitHub Discussions, through giscus, in
 // the "Theme comments" category (Announcement format: only giscus and maintainers open threads).
@@ -20,6 +21,27 @@ const status = document.getElementById('theme-status');
 const page = document.getElementById('theme');
 const name = new URLSearchParams(location.search).get('name') ?? '';
 const day = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
+const list = new Intl.ListFormat('en');
+
+// What a shader can react to, as the About card says it, and the buttons that set it off.
+const REACTS = [
+  ['mouse', 'your mouse'],
+  ['message', 'messages'],
+  ['mention', 'mentions'],
+  ['dm', 'DMs'],
+  ['sent', 'what you send'],
+  ['typing', 'typing'],
+  ['in_voice', 'calls'],
+  ['audio', 'the sound of Discord'],
+  ['date', 'the time of day'],
+];
+const EVENTS = [
+  ['message', 'Message', 'A message comes in'],
+  ['mention', 'Mention', 'Someone mentions you'],
+  ['dm', 'DM', 'A direct message comes in'],
+  ['sent', 'Send', 'You send a message'],
+  ['typing', 'Typing', 'Someone starts typing'],
+];
 
 const date = (iso) => {
   const parsed = iso ? new Date(iso) : null;
@@ -67,12 +89,16 @@ function show(t, stats) {
 
   document.getElementById('theme-preview').replaceChildren(...preview(t));
 
-  document.getElementById('theme-actions').replaceChildren(
-    withIcon(downloadLink(t, 'button'), svgIcon(STAT_ICONS.downloads, { className: 'button-icon' })),
-    withIcon(element('a', { className: 'button button-ghost', href: `create.html?from=${encodeURIComponent(t.name)}`, textContent: 'Edit a copy' }),
+  // The theme maker makes palettes, so a shader theme has no copy to edit there.
+  document.getElementById('theme-actions').replaceChildren(...[
+    t.comingSoon ? soonTag('button') : withIcon(downloadLink(t, 'button'), svgIcon(STAT_ICONS.downloads, { className: 'button-icon' })),
+    t.comingSoon && element('p', { className: 'side-note', textContent: 'Released Sunbird does not draw theme shaders yet. You can get this theme once a release does.' }),
+    !t.shader && withIcon(element('a', { className: 'button button-ghost', href: `create.html?from=${encodeURIComponent(t.name)}`, textContent: 'Edit a copy' }),
       svgIcon(EDIT, { className: 'button-icon' })),
     withIcon(element('a', { className: 'button button-ghost', href: `${SOURCE}${t.name}/${t.name}.theme.css`, textContent: 'Source' }),
-      svgIcon(GITHUB, { viewBox: '0 0 16 16', fill: true, className: 'button-icon' })));
+      svgIcon(GITHUB, { viewBox: '0 0 16 16', fill: true, className: 'button-icon' })),
+  ].filter(Boolean));
+  if (t.comingSoon) comingSoon();
 
   const radius = typeof t.radiusScale === 'number' ? t.radiusScale : 1;
   const original = typeof t.source === 'string' && t.source.startsWith('https://')
@@ -88,6 +114,9 @@ function show(t, stats) {
     ['Comments', typeof s?.comments === 'number' ? s.comments.toLocaleString('en') : null],
     ['Modes', t.light ? "Dark and light, following Discord's" : isLight(t) ? 'Light' : 'Dark'],
     ['Corners', radius === 1 ? "Discord's own" : `${radius} × Discord's`],
+    ['Background', t.shader ? `An animated shader${t.shader.backdrop === 'blur' ? ', over your blurred desktop' : ''}` : null],
+    ['Reacts to', reacts(t.shader)],
+    ['Status', t.comingSoon ? 'Coming soon' : null],
     ['Size', typeof t.size === 'number' ? `${t.size.toLocaleString('en')} bytes` : null],
     ['Palette', original],
     ['License', original && typeof t.license === 'string' ? t.license : null],
@@ -100,9 +129,71 @@ function show(t, stats) {
   loadComments(t);
 }
 
-/** The sketch, with a switch between the dark and light versions of a theme that has both. */
+/** What a shader reacts to, in words, or null. */
+function reacts(shader) {
+  const reads = shader?.reads ?? [];
+  const named = REACTS.filter(([key]) => reads.includes(key) || (key === 'in_voice' && reads.includes('voice_changed')));
+  return named.length ? list.format(named.map(([, words]) => words)) : null;
+}
+
+/** For a theme that is coming soon, "Use it" says why it cannot be used yet. */
+function comingSoon() {
+  const use = document.getElementById('use-title').parentElement;
+  use.replaceChildren(document.getElementById('use-title'),
+    element('p', { className: 'install-intro', textContent: 'This theme draws its background with a shader, which released Sunbird does not do yet. It will be here to download once a release does. Until then the preview above runs the theme\'s own shader in your browser, as Sunbird will.' }));
+}
+
+/** Buttons that set off what the shader reacts to, as Discord would. */
+function controls(shader, live) {
+  const reads = shader.reads ?? [];
+  const buttons = EVENTS.filter(([event]) => reads.includes(event) || (event === 'message' && reads.includes('messages')))
+    .map(([event, label, title]) => {
+      const button = element('button', { type: 'button', className: 'button button-small button-ghost', textContent: label, title });
+      button.addEventListener('click', () => live.fire(event));
+      return button;
+    });
+  const toggle = (label, title, on, set) => {
+    const button = element('button', { type: 'button', className: 'button button-small button-ghost', textContent: label, title });
+    button.setAttribute('aria-pressed', String(on));
+    button.addEventListener('click', () => {
+      const next = button.getAttribute('aria-pressed') !== 'true';
+      button.setAttribute('aria-pressed', String(next));
+      set(next);
+    });
+    return button;
+  };
+  if (reads.includes('in_voice') || reads.includes('voice_changed')) buttons.push(toggle('In a call', 'Join or leave a voice call', false, (on) => live.call(on)));
+  if (reads.includes('audio')) buttons.push(toggle('Music', 'Sound playing in Discord, made up here', true, (on) => live.music(on)));
+  const hints = [
+    buttons.length && 'Set off what it reacts to in Discord.',
+    reads.includes('mouse') && 'Move your mouse over it.',
+  ].filter(Boolean);
+  if (!hints.length) return null;
+  return element('div', { className: 'shader-controls' },
+    element('p', { className: 'shader-hint', textContent: hints.join(' ') }),
+    ...(buttons.length ? [element('div', { className: 'shader-buttons', role: 'group', ariaLabel: 'Discord events' }, ...buttons)] : []));
+}
+
+/**
+ * The sketch, with the theme's shader running behind it, and a switch between the dark and light
+ * versions of a theme that has both.
+ */
 function preview(t) {
   const drawn = sketch(t);
+  if (t.shader) {
+    const note = element('p', { className: 'help', hidden: true });
+    let panel = null;
+    const live = shaderPreview(drawn, t.shader, {
+      sharp: true,
+      onError: (message) => {
+        note.textContent = message;
+        note.hidden = false;
+        panel?.remove();
+      },
+    });
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) panel = controls(t.shader, live);
+    return [drawn, ...(panel ? [panel] : []), note];
+  }
   if (!t.light) return [drawn];
   const option = (value, label, checked) => element('label', {},
     element('input', { type: 'radio', name: 'preview-mode', value, checked }), ` ${label}`);

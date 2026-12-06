@@ -1,5 +1,6 @@
 // Shared by the home page and the theme maker: the theme catalog, Discord's default colors, the
 // sketch of Discord drawn in a palette, and the readability rules the store checks.
+import { shaderPreview } from './shader-preview.js';
 
 export const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const THEMES = 'https://assets.ultracord.dev/themes/index.json';
@@ -44,6 +45,7 @@ export const COLORS = [
 /* Colors as numbers, for what Sunbird derives from a theme. */
 
 const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+const alphaOf = (hex) => (hex.length === 9 ? parseInt(hex.slice(7), 16) / 255 : 1);
 const hexOf = (c) => `#${c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('')}`;
 
 function hsl([r, g, b]) {
@@ -68,10 +70,11 @@ function shift(hex, delta) {
   return hexOf(rgb([h, s, Math.min(1, Math.max(0, l + delta))]));
 }
 
-/** `a` moved toward `b` by `t`. */
+/** `a` moved toward `b` by `t`, see-through as much as they are. */
 function mix(a, b, t) {
-  const [x, y] = [rgbOf(a), rgbOf(b)];
-  return hexOf(x.map((v, i) => v + (y[i] - v) * t));
+  const [x, y] = [[...rgbOf(a), alphaOf(a)], [...rgbOf(b), alphaOf(b)]];
+  const out = x.map((v, i) => v + (y[i] - v) * t);
+  return hexOf(out[3] < 1 ? out : out.slice(0, 3));
 }
 
 /** White or near black, whichever reads better on `hex`. */
@@ -122,14 +125,18 @@ export function isTheme(t) {
     ['title', 'description', 'version', 'author', 'url'].every((key) => typeof t[key] === 'string') &&
     t.url.startsWith('https://assets.ultracord.dev/themes/') &&
     t.colors && typeof t.colors === 'object' &&
-    (t.light === undefined || (t.light && typeof t.light.colors === 'object' && t.light.colors !== null));
+    (t.light === undefined || (t.light && typeof t.light.colors === 'object' && t.light.colors !== null)) &&
+    (t.shader === undefined || (t.shader && typeof t.shader.code === 'string' && Array.isArray(t.shader.reads)));
 }
 
-/** The store's themes: Ultracord's own first, then the other house themes, then the ports. */
+/**
+ * The store's themes: Ultracord's own first, then the other house themes, then the ports, then
+ * the ones coming soon.
+ */
 export async function fetchThemes() {
   const res = await fetch(source('themes', THEMES), { cache: 'no-cache' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const rank = (t) => (t.name === 'ultracord' ? 0 : t.source ? 2 : 1);
+  const rank = (t) => (t.comingSoon ? 3 : t.name === 'ultracord' ? 0 : t.source ? 2 : 1);
   return (await res.json()).filter(isTheme).sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title));
 }
 
@@ -146,9 +153,8 @@ export function look(t, mode = 'main') {
     (t.mode !== 'dark' && chat !== null && luminance(chat.slice(0, 7)) > 0.4);
   const colors = { ...(light ? DISCORD_LIGHT : DISCORD) };
   for (const key of Object.keys(colors)) colors[key] = set(version.colors, key) ?? colors[key];
-  const base = Object.fromEntries(Object.entries(colors).map(([key, value]) => [key, value.slice(0, 7)]));
   const fine = {};
-  for (const [key, , , derive] of FINE) fine[key] = set(version.tokens, key) ?? derive(base, light, fine);
+  for (const [key, , , derive] of FINE) fine[key] = set(version.tokens, key) ?? derive(colors, light, fine);
   return { colors, fine, light };
 }
 
@@ -385,6 +391,14 @@ export function downloadLink(t, className = 'button button-small button-ghost') 
   return link;
 }
 
+/**
+ * What a theme that is coming soon shows where its Download button will be. Released Sunbird does
+ * not draw theme shaders yet, so the store lists theirs without one.
+ */
+export function soonTag(className = 'button button-small') {
+  return element('span', { className: `${className} is-soon`, textContent: 'Coming soon' });
+}
+
 /** A card with the theme's sketch and palette. The whole card opens the theme's page. */
 export function themeCard(t) {
   const colors = palette(t);
@@ -395,17 +409,21 @@ export function themeCard(t) {
       item.style.setProperty('--c', colors[key]);
       return item;
     }));
+  const drawn = sketch(t);
   const article = element('article', { className: 'card theme-card' },
-    sketch(t),
+    drawn,
     element('h3', {}, element('a', { className: 'card-link', href: themeHref(t), textContent: t.title })),
     element('p', { textContent: t.description }),
     element('ul', { className: 'meta' },
       element('li', { textContent: `v${t.version}` }),
       element('li', { textContent: `by ${t.author}` }),
       ...(t.light ? [element('li', { textContent: 'Dark & light' })] : []),
+      ...(t.shader ? [element('li', { textContent: 'Animated' })] : []),
       ...credit(t)),
     swatches,
-    element('footer', {}, downloadLink(t)));
+    element('footer', {}, t.comingSoon ? soonTag() : downloadLink(t)));
+  // The mouse over the card moves the shader, as over Discord's window.
+  if (t.shader) shaderPreview(drawn, t.shader, { host: article });
   article.style.setProperty('--tp-accent', colors['accent-color']);
   article.dataset.theme = t.name;
   return element('li', {}, article);

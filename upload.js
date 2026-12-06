@@ -2,6 +2,7 @@
 // (theme-check.js, which the store publishes next to its themes), shows in the Discord preview,
 // then one link opens GitHub with the file ready for a pull request.
 import './site.js';
+import { shaderPreview } from './shader-preview.js';
 import { DISCORD, element, fetchThemes, paintSketch, sketch, slug, source } from './theme-kit.js';
 
 const CHECKER = 'https://assets.ultracord.dev/theme-check.js';
@@ -27,12 +28,18 @@ const sendStatus = document.getElementById('send-status');
 
 const drawn = sketch({ colors: DISCORD });
 preview.prepend(drawn);
+// Where the shader's own errors show, from the browser compiling it.
+const shaderNote = element('p', { className: 'help', hidden: true });
+previewNote.after(shaderNote);
 
 let loading = true;
 let checkTheme = null;
 let catalog = [];
 let shown = { colors: DISCORD };
 let updating = null;
+let live = null;
+let liveKey = null;
+let shaderTimer = 0;
 
 /** The `@name` of the header comment, as the store reads it. */
 function title(css) {
@@ -58,7 +65,29 @@ function catalogShape(r) {
     ...(r.mode ? { mode: r.mode } : {}),
     ...(r.lightColors ? { light: { colors: r.lightColors, tokens: r.lightTokens } } : {}),
     ...(typeof r.radiusScale === 'number' ? { radiusScale: r.radiusScale } : {}),
+    ...(r.shader ? { shader: r.shader } : {}),
   };
+}
+
+/** Runs the theme's shader behind the preview, once the code stops changing for a moment. */
+function showShader(shader) {
+  const key = shader ? JSON.stringify(shader) : null;
+  if (key === liveKey) return;
+  liveKey = key;
+  clearTimeout(shaderTimer);
+  shaderTimer = setTimeout(() => {
+    live?.stop();
+    live = null;
+    shaderNote.hidden = true;
+    if (!shader) return;
+    live = shaderPreview(drawn, shader, {
+      sharp: true,
+      onError: (message) => {
+        shaderNote.textContent = message;
+        shaderNote.hidden = false;
+      },
+    });
+  }, live ? 400 : 0);
 }
 
 function showPreview(t, given) {
@@ -67,6 +96,7 @@ function showPreview(t, given) {
   if (!t.light) modes.querySelector('input[value="main"]').checked = true;
   paintSketch(drawn, t, modes.querySelector('input:checked').value);
   previewNote.hidden = given;
+  showShader(t.shader ?? null);
 }
 
 function update() {
@@ -146,7 +176,7 @@ async function load(file) {
   if (!file) return;
   if (file.size > 100_000) {
     result.hidden = false;
-    verdict.textContent = `${file.name} is too big for a theme, which holds colors only.`;
+    verdict.textContent = `${file.name} is too big for a theme.`;
     return;
   }
   codeInput.value = await file.text();

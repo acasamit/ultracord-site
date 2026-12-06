@@ -2274,3 +2274,90 @@ button.button {
     }
   }
 }
+
+/* A shader theme's preview: a desktop wallpaper, the shader over it, then Discord, whose
+   see-through backgrounds let it show. Without WebGPU, a still glow in the theme's accent. */
+.tp.has-shader {
+  background:
+    radial-gradient(ellipse 70% 60% at 72% 28%, color-mix(in srgb, var(--tp-accent) 38%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 18% 88%, color-mix(in srgb, var(--tp-accent) 18%, transparent), transparent 70%),
+    #07080c;
+
+  .tp-app {
+    background: var(--tp-primary);
+  }
+}
+
+.tp-desktop,
+.tp-shader {
+  position: absolute;
+  inset: 0;
+}
+
+.tp-shader {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* Where the shader is see-through the desktop shows, blurred with `@backdrop blur`. */
+.tp-desktop {
+  background:
+    radial-gradient(ellipse 38% 48% at 16% 28%, #ff7a59, transparent 72%),
+    radial-gradient(ellipse 34% 44% at 84% 22%, #7b61ff, transparent 72%),
+    radial-gradient(ellipse 50% 40% at 58% 88%, #14b8a6, transparent 72%),
+    radial-gradient(ellipse 26% 30% at 44% 46%, #ffd166, transparent 72%),
+    linear-gradient(155deg, #18233f, #3a1d4d 55%, #0e3a3b);
+}
+
+.tp.is-blurred .tp-desktop {
+  inset: -8%;
+  filter: blur(2.5cqi) saturate(1.15);
+}
+
+.tp.is-still :is(.tp-desktop, .tp-shader) {
+  display: none;
+}
+
+/* Where a theme that is coming soon will have its Download button. */
+.button.is-soon {
+  cursor: default;
+
+  &::before,
+  &:hover::before {
+    background: color-mix(in srgb, var(--tp-accent, var(--red)) 24%, var(--panel));
+  }
+}
+
+.side-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* Under a shader's preview: what sets off the Discord events it reacts to. */
+.shader-controls {
+  display: grid;
+  gap: 0.625rem;
+  margin-block-start: 1rem;
+}
+
+.shader-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.shader-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  .button[aria-pressed="true"]::after {
+    background: color-mix(in srgb, var(--tp-accent, var(--red)) 32%, var(--ink));
+  }
+}
+
+.theme-preview > .help {
+  margin-block-start: 0.75rem;
+}
