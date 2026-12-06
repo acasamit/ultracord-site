@@ -204,9 +204,11 @@ function preview(t) {
     tools.push(modes(drawn, t));
   }
   const stage = element('div', { className: 'preview-stage' }, drawn);
+  const discord = clickable(drawn);
   stage.append(element('div', { className: 'preview-bar' },
-    element('p', { className: 'preview-name', textContent: t.title }), ...tools, fullScreen(stage)));
-  clickable(drawn);
+    element('p', { className: 'preview-name', textContent: t.title }),
+    element('p', { className: 'preview-tip', textContent: 'Point at things and right-click a message, as in Discord.' }),
+    ...tools, fullScreen(stage, drawn, discord)));
   return note ? [stage, note] : [stage];
 }
 
@@ -223,15 +225,18 @@ function modes(drawn, t) {
 
 /**
  * The button that fills the screen with the preview: the browser's full screen where it has one,
- * else a layer over the page, as on an iPhone. Escape leaves either.
+ * else a layer over the page, as on an iPhone. There the sketch takes the mouse. Escape closes its
+ * right-click menu, then leaves.
  */
-function fullScreen(stage) {
+function fullScreen(stage, drawn, discord) {
   const label = element('span', { textContent: 'Full screen' });
   let icon = svgIcon(EXPAND, { className: 'button-icon' });
   const button = element('button', { type: 'button', className: 'button button-small button-ghost preview-full' }, icon, label);
   const full = () => stage.classList.contains('is-full');
   const set = (on) => {
     stage.classList.toggle('is-full', on);
+    drawn.classList.toggle('is-interactive', on);
+    if (!on) discord.close();
     document.documentElement.classList.toggle('has-full-preview', on);
     label.textContent = on ? 'Exit full screen' : 'Full screen';
     const next = svgIcon(on ? COLLAPSE : EXPAND, { className: 'button-icon' });
@@ -252,24 +257,58 @@ function fullScreen(stage) {
     if (!document.fullscreenElement && full()) set(false);
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && full() && !document.fullscreenElement) set(false);
+    if (event.key !== 'Escape' || !full() || discord.close()) return;
+    if (!document.fullscreenElement) set(false);
   });
   return button;
 }
 
 /**
- * In full screen the sketch takes the mouse, and a click does what it would in Discord: opens a
- * channel or a server, adds or takes back a reaction.
+ * Once the sketch takes the mouse, a click does what it would in Discord: opens a channel or a
+ * server, adds or takes back a reaction. A right-click on a message opens its menu there, and
+ * the next click closes it. Gives `close`, which says whether a menu was open.
  */
 function clickable(drawn) {
+  const app = drawn.querySelector('.tp-app');
+  const chat = drawn.querySelector('.tp-chat');
+  const menu = drawn.querySelector('.tp-menu');
   const head = drawn.querySelector('.tp-head-name');
   const placeholder = drawn.querySelector('.tp-placeholder');
+  const close = () => {
+    const open = menu.classList.contains('is-open');
+    menu.classList.remove('is-open');
+    menu.removeAttribute('style');
+    for (const node of drawn.querySelectorAll('.tp-msg.is-selected')) node.classList.remove('is-selected');
+    return open;
+  };
+  app.addEventListener('contextmenu', (event) => {
+    if (!drawn.classList.contains('is-interactive')) return;
+    event.preventDefault();
+    close();
+    const message = event.target.closest('.tp-msg');
+    if (!message) return;
+    message.classList.add('is-selected');
+    menu.classList.add('is-open');
+    // Where the mouse is, turned back inside the chat when it would run past its edge, as Discord does.
+    const box = chat.getBoundingClientRect();
+    const margin = 8;
+    let x = event.clientX - box.left;
+    let y = event.clientY - box.top;
+    if (x + menu.offsetWidth > box.width - margin) x -= menu.offsetWidth;
+    if (y + menu.offsetHeight > box.height - margin) y = box.height - menu.offsetHeight - margin;
+    Object.assign(menu.style, {
+      insetInlineStart: `${Math.max(margin, x)}px`,
+      insetInlineEnd: 'auto',
+      insetBlockStart: `${Math.max(margin, y)}px`,
+    });
+  });
   const pick = (selector, target) => {
     for (const node of drawn.querySelectorAll(`${selector}.is-active`)) node.classList.remove('is-active');
     target.classList.remove('is-unread');
     target.classList.add('is-active');
   };
-  drawn.querySelector('.tp-app').addEventListener('click', (event) => {
+  app.addEventListener('click', (event) => {
+    if (close()) return;
     const target = event.target.closest('.tp-chan, .tp-guild, .tp-reaction');
     if (target?.matches('.tp-chan') && target.querySelector('.tp-hash')) {
       pick('.tp-chan', target);
@@ -284,6 +323,7 @@ function clickable(drawn) {
       count.textContent = String(Number(count.textContent) + (mine ? 1 : -1));
     }
   });
+  return { close };
 }
 
 /** The giscus thread for this theme, loaded once the section comes near so a quick visit never reaches GitHub. */

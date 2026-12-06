@@ -172,6 +172,7 @@ const PEOPLE = {
 
 const PREVIEW_ICONS = {
   chevron: 'M6 9l6 6 6-6',
+  more: 'M9 6l6 6-6 6',
   speaker: 'M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7',
   mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
   headset: 'M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H4zM17 15h3v5h-3z',
@@ -181,9 +182,28 @@ const PREVIEW_ICONS = {
   gift: 'M20 12v8.5H4V12M2.5 7.5h19V12h-19zM12 20.5v-13M12 7.5H8a2.3 2.3 0 0 1 0-4.6c3 0 4 4.6 4 4.6zM12 7.5h4a2.3 2.3 0 0 0 0-4.6c-3 0-4 4.6-4 4.6z',
   smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14s1.3 2 3.5 2 3.5-2 3.5-2M9 9.5h.01M15 9.5h.01',
   bubble: 'M4 4.5h16v11H10l-6 4.5z',
+  back: 'M19 12H5M11 6l-6 6 6 6',
+  next: 'M5 12h14M13 6l6 6-6 6',
+  inbox: 'M4 13l2.5-8h11L20 13v6H4zM4 13h5l1 2h4l1-2h5',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.4M12 17h.01',
+  minimize: 'M6 12h12',
+  maximize: 'M6.5 6.5h11v11h-11z',
+  close: 'M6 6l12 12M18 6L6 18',
+  invite: 'M14 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M8.5 10.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 8v6M16 11h6',
+  threads: 'M10 4L8 20M16 4l-2 16M4.5 9h15M3.5 15h15',
+  pin: 'M15 4l5 5-2.5 1-4 4 .5 3.5-1.5 1.5L5 11.5 6.5 10l3.5.5 4-4zM8.5 15.5L4 20',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+  plus: 'M12 5v14M5 12h14',
+  sticker: 'M20 13V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7zM20 13l-7 7M9 10h.01M15 10h.01',
+  apps: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  reply: 'M9 7l-5 5 5 5M4 12h11a5 5 0 0 1 5 5v1',
+  forward: 'M15 7l5 5-5 5M20 12H9a5 5 0 0 0-5 5v1',
+  dots: 'M5 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM19 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z',
+  copy: 'M9 9h10v11H9zM5 15V4h10',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
 };
 
-const tpIcon = (name) => svgIcon(PREVIEW_ICONS[name], { className: 'tp-icon' });
+const tpIcon = (name, extra = '') => svgIcon(PREVIEW_ICONS[name], { className: extra ? `tp-icon ${extra}` : 'tp-icon' });
 const text = (className, textContent) => element('span', { className, textContent });
 
 /** A round avatar with the person's initial, and a status dot when `status` is given. */
@@ -194,49 +214,68 @@ function avatar(name, status) {
   return node;
 }
 
-/** One message: avatar, name and time, then its lines, or only its lines when it follows another. */
+/** What shows over a message under the mouse: quick reactions, then react, reply, forward, more. */
+const tools = () => element('div', { className: 'tp-tools' },
+  text('tp-tool', '🔥'), text('tp-tool', '👍'), text('tp-tool', '😂'), element('span', { className: 'tp-tools-sep' }),
+  tpIcon('smile'), tpIcon('reply'), tpIcon('forward'), tpIcon('dots'));
+
+/** One message: avatar, name and time, then its lines, with the tools it shows under the mouse. */
 function message(name, time, ...body) {
   return element('div', { className: 'tp-msg' },
     avatar(name),
     element('div', { className: 'tp-msg-body' },
       element('div', { className: 'tp-msg-top' }, text('tp-author', name), text('tp-time', time)),
-      ...body));
+      ...body),
+    tools());
 }
 
 const channel = (name, state = '', kind = 'text') => element('div', { className: `tp-chan ${state}` },
-  kind === 'voice' ? tpIcon('speaker') : text('tp-hash', '#'), text('tp-chan-name', name));
+  kind === 'voice' ? tpIcon('speaker') : text('tp-hash', '#'), text('tp-chan-name', name),
+  ...(kind === 'voice' ? [] : [tpIcon('invite', 'tp-chan-invite')]));
+
+/** A right-click menu entry, with its icon and an arrow when it opens a submenu. */
+const menuItem = (label, icon, state = '', submenu = false) => element('div', { className: `tp-menu-item ${state}` },
+  tpIcon(icon), text('', label), ...(submenu ? [tpIcon('more', 'tp-menu-more')] : []));
 
 /**
- * A Discord window drawn in `t`'s palette, with real text: the server list, the channels, a chat
- * with an embed, a mention, reactions and a right-click menu, the message box and the members.
+ * A Discord window drawn in `t`'s palette, with real text, as the desktop app draws it: the title
+ * bar, the server list, the channels, a chat with an embed, a mention, reactions, a message under
+ * the mouse and a right-click menu, the message box, the members and your own panel.
  * The styles lay it out at Discord's size and scale it to the preview's width.
  */
 export function sketch(t) {
+  const bar = element('div', { className: 'tp-bar' },
+    element('span', { className: 'tp-bar-nav' }, tpIcon('back'), tpIcon('next')),
+    element('span', { className: 'tp-bar-title' }, text('tp-bar-icon', 'UC'), text('', 'Ultracord')),
+    element('span', { className: 'tp-bar-tools' }, tpIcon('inbox'), tpIcon('help'), element('span', { className: 'tp-bar-sep' }),
+      tpIcon('minimize'), tpIcon('maximize'), tpIcon('close')));
+
   const guild = (letters, state = '') => element('span', { className: `tp-guild ${state}` }, text('tp-guild-letters', letters));
   const rail = element('div', { className: 'tp-rail' },
     element('span', { className: 'tp-guild is-home' }, tpIcon('bubble')),
     element('span', { className: 'tp-rail-sep' }),
     guild('UC', 'is-active'), guild('Sb', 'is-unread'), guild('PX'), guild('Gg', 'is-unread'), guild('Ar'),
-    element('span', { className: 'tp-guild is-add' }, text('tp-guild-letters', '+')));
+    element('span', { className: 'tp-guild is-add' }, tpIcon('plus')));
 
+  const category = (name) => element('div', { className: 'tp-cat' }, text('', name), tpIcon('chevron'));
   const side = element('div', { className: 'tp-side' },
-    element('div', { className: 'tp-guild-name' }, text('', 'Ultracord'), tpIcon('chevron')),
+    element('div', { className: 'tp-guild-name' }, text('', 'Ultracord'), tpIcon('chevron'), tpIcon('invite', 'tp-guild-invite')),
     element('div', { className: 'tp-chans' },
-      text('tp-cat', 'Text channels'),
+      category('Text channels'),
       channel('welcome'),
       channel('general', 'is-active'),
       channel('themes', 'is-unread'),
       channel('showcase'),
       channel('help'),
-      text('tp-cat', 'Voice channels'),
+      category('Voice channels'),
       channel('Lounge', '', 'voice'),
       element('div', { className: 'tp-voice' }, avatar('Sol'), text('', 'Sol')),
-      element('div', { className: 'tp-voice' }, avatar('Ivy'), text('', 'Ivy'))),
-    element('div', { className: 'tp-me' },
-      avatar('Ash', 'online'),
-      element('div', { className: 'tp-me-name' }, text('tp-author', 'Ash'), text('tp-time', 'Online')),
-      tpIcon('mic'), tpIcon('headset'), tpIcon('gear')));
+      element('div', { className: 'tp-voice' }, avatar('Ivy'), text('', 'Ivy'))));
 
+  // Mira's message is the one under the mouse.
+  const pointed = message('Mira', 'Today at 18:07',
+    element('span', { className: 'tp-line' }, 'Every palette is on ', text('tp-link', 'ultracord.dev')));
+  pointed.classList.add('is-hover');
   const log = element('div', { className: 'tp-log' },
     message('Sol', 'Today at 17:48', text('tp-line', 'does it come in light too?')),
     message('Ivy', 'Today at 17:52', text('tp-line', 'yep, it follows Discord')),
@@ -254,25 +293,30 @@ export function sketch(t) {
         element('div', { className: 'tp-reactions' },
           element('span', { className: 'tp-reaction is-mine' }, text('', '🔥'), text('tp-count', '4')),
           element('span', { className: 'tp-reaction' }, text('', '👍'), text('tp-count', '2'))))),
-    message('Mira', 'Today at 18:07',
-      element('span', { className: 'tp-line' }, 'Every palette is on ', text('tp-link', 'ultracord.dev'))));
+    pointed);
 
   const menu = element('div', { className: 'tp-menu' },
-    text('tp-menu-item', 'Add Reaction'),
-    text('tp-menu-item is-hover', 'Reply'),
-    text('tp-menu-item', 'Copy Text'),
+    element('div', { className: 'tp-menu-quick' }, ...['🔥', '👍', '😂', '❤️'].map((emoji) => text('tp-menu-emoji', emoji))),
+    menuItem('Add Reaction', 'smile', 'is-hover', true),
     element('span', { className: 'tp-menu-sep' }),
-    text('tp-menu-item is-danger', 'Delete Message'));
+    menuItem('Reply', 'reply'),
+    menuItem('Forward', 'forward'),
+    element('span', { className: 'tp-menu-sep' }),
+    menuItem('Copy Text', 'copy'),
+    element('span', { className: 'tp-menu-sep' }),
+    menuItem('Delete Message', 'trash', 'is-danger'));
 
   const head = element('div', { className: 'tp-head' },
     text('tp-hash', '#'), text('tp-head-name', 'general'), element('span', { className: 'tp-head-sep' }),
     text('tp-topic', 'Show what you made'),
-    element('span', { className: 'tp-head-icons' }, tpIcon('bell'), tpIcon('members'), text('tp-search', 'Search')));
+    element('span', { className: 'tp-head-icons' }, tpIcon('threads'), tpIcon('bell'), tpIcon('pin'), tpIcon('members')),
+    element('span', { className: 'tp-search' }, text('', 'Search Ultracord'), tpIcon('search')));
 
   const chat = element('div', { className: 'tp-chat' },
     log,
     element('div', { className: 'tp-composer' },
-      text('tp-plus', '+'), text('tp-placeholder', 'Message #general'), tpIcon('gift'), tpIcon('smile')),
+      tpIcon('plus', 'tp-plus'), text('tp-placeholder', 'Message #general'),
+      tpIcon('gift'), text('tp-gif', 'GIF'), tpIcon('sticker'), tpIcon('smile'), tpIcon('apps')),
     text('tp-typing', 'Rook is typing…'),
     menu);
 
@@ -289,7 +333,12 @@ export function sketch(t) {
     member('Sol', null, 'offline'),
     member('Ivy', null, 'offline'));
 
-  const root = element('div', { className: 'tp' }, element('div', { className: 'tp-app' }, rail, side, head, chat, members));
+  const me = element('div', { className: 'tp-me' },
+    avatar('Ash', 'online'),
+    element('div', { className: 'tp-me-name' }, text('tp-author', 'Ash'), text('tp-time', 'Online')),
+    tpIcon('mic'), tpIcon('chevron', 'tp-me-more'), tpIcon('headset'), tpIcon('chevron', 'tp-me-more'), tpIcon('gear'));
+
+  const root = element('div', { className: 'tp' }, element('div', { className: 'tp-app' }, bar, rail, side, head, chat, members, me));
   root.setAttribute('aria-hidden', 'true');
   paintSketch(root, t);
   return root;
