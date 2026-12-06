@@ -426,6 +426,7 @@ export function themeCard(t) {
   if (t.shader) shaderPreview(drawn, t.shader, { host: article });
   article.style.setProperty('--tp-accent', colors['accent-color']);
   article.dataset.theme = t.name;
+  if (t.comingSoon) article.dataset.soon = '';
   return element('li', {}, article);
 }
 
@@ -499,10 +500,14 @@ export function svgIcon(d, { viewBox = '0 0 24 24', fill = false, className = ''
 export const STAT_ICONS = ICONS;
 const icon = (key) => svgIcon(ICONS[key]);
 
-/** The counts a theme has, zeros included, with an icon each. `labels` spells them out. */
-export function statsRow(stats, labels = false) {
+/**
+ * The counts a theme has, zeros included, with an icon each. `labels` spells them out. A theme
+ * that is coming soon has no downloads to count.
+ */
+export function statsRow(stats, labels = false, soon = false) {
   const row = element('ul', { className: 'stats', ariaLabel: 'Stats' });
   for (const key of STAT_KEYS) {
+    if (soon && key === 'downloads') continue;
     let short;
     let text;
     if (key === 'rating') {
@@ -528,7 +533,7 @@ export function showStats(root, all) {
   if (!all) return;
   for (const card of root.querySelectorAll('.theme-card[data-theme]')) {
     if (card.querySelector('.stats')) continue;
-    const row = statsRow(all[card.dataset.theme]);
+    const row = statsRow(all[card.dataset.theme], false, card.dataset.soon !== undefined);
     if (row.children.length) card.querySelector('.swatches').before(row);
   }
 }

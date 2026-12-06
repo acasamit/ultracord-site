@@ -64,7 +64,8 @@ function show(t, stats) {
   const colors = palette(t);
   const s = stats?.[t.name];
   const r = rating(s);
-  const downloads = typeof s?.downloads === 'number' ? countText(s.downloads, 'downloads') : null;
+  // A theme that is coming soon has no downloads to count yet.
+  const downloads = typeof s?.downloads === 'number' && !t.comingSoon ? countText(s.downloads, 'downloads') : null;
   const updated = date(t.updated);
 
   document.title = `${t.title}: Ultracord theme`;
@@ -109,7 +110,7 @@ function show(t, stats) {
     ['Version', t.version],
     ['Added', date(t.added)],
     ['Updated', updated],
-    ['Downloads', typeof s?.downloads === 'number' ? s.downloads.toLocaleString('en') : null],
+    ['Downloads', typeof s?.downloads === 'number' && !t.comingSoon ? s.downloads.toLocaleString('en') : null],
     ['Rating', r ? (r.votes ? `${r.percent}% positive, ${countText(r.votes, 'rating')}` : 'No ratings yet') : null],
     ['Comments', typeof s?.comments === 'number' ? s.comments.toLocaleString('en') : null],
     ['Modes', t.light ? "Dark and light, following Discord's" : isLight(t) ? 'Light' : 'Dark'],
