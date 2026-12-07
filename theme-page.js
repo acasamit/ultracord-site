@@ -3,7 +3,7 @@
 // Actions and About sidebar, then how to use it and the comments.
 import './site.js';
 import { shaderPreview } from './shader-preview.js';
-import { STAT_ICONS, countText, downloadLink, element, fetchThemes, isLight, paintSketch, palette, rating, sketch, soonTag, svgIcon, themeStats } from './theme-kit.js';
+import { STAT_ICONS, countText, downloadLink, element, fetchThemes, isLight, paintSketch, palette, rating, sketch, soonTag, svgIcon, tagList, themeStats } from './theme-kit.js';
 
 // Comments and reactions live in the store repository's GitHub Discussions, through giscus, in
 // the "Theme comments" category (Announcement format: only giscus and maintainers open threads).
@@ -121,6 +121,7 @@ function show(t, stats) {
     ['Comments', typeof s?.comments === 'number' ? s.comments.toLocaleString('en') : null],
     ['Modes', t.light ? "Dark and light, following Discord's" : isLight(t) ? 'Light' : 'Dark'],
     ['Corners', radius === 1 ? "Discord's own" : `${radius} × Discord's`],
+    ['Tags', tagList(t)],
     ['Background', t.shader ? `An animated shader${t.shader.backdrop === 'blur' ? ', over your blurred desktop' : ''}` : null],
     ['Reacts to', reacts(t.shader)],
     ['Settings', t.shader?.params?.length ? `${t.shader.params.length}, to try in the preview` : null],

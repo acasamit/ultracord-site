@@ -82,7 +82,13 @@
           <label><input type="radio" name="tone" value="light"> Light</label>
         </div>
       </fieldset>
-      <label class="check catalog-animated"><input id="theme-animated" type="checkbox" checked> Animated</label>
+      <fieldset id="tag-filter" class="tag-filter" hidden>
+        <legend>Tags <span class="tag-hint">one click shows only those, a second hides them</span></legend>
+        <div class="tag-chips">
+          <div id="tag-chips" class="tag-chips-list"></div>
+          <button id="tag-clear" class="tag-clear" type="button" hidden>Clear</button>
+        </div>
+      </fieldset>
     </div>
     <p id="themes-status" class="status" role="status">Loading the themes…</p>
     <ul id="themes-catalog" class="cards theme-cards"></ul>

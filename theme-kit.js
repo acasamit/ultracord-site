@@ -416,6 +416,79 @@ export const isLight = (t) => look(t).light;
 export const fits = (t, tone) => tone === 'all' || Boolean(t.light) || (tone === 'light') === isLight(t);
 
 /** For a port of someone else's palette or shader: a link to the original and its license. */
+/*
+ * Tags, as the store gives them (its tools/theme-check.mjs): the ones a theme picks, then the ones
+ * the store adds from what its shader does. In the order the catalog's filters show them.
+ */
+export const TOPIC_TAGS = {
+  games: 'Video games',
+  anime: 'Anime',
+  nature: 'Nature',
+  space: 'Space',
+  abstract: 'Abstract',
+  retro: 'Retro',
+  minimal: 'Minimal',
+  pastel: 'Pastel',
+  'see-through': 'See-through',
+  editor: 'Code editor',
+};
+export const AUTO_TAGS = {
+  animated: 'Animated',
+  interactive: 'Interactive',
+  audio: 'Audio visualizer',
+};
+export const TAGS = { ...AUTO_TAGS, ...TOPIC_TAGS };
+export const TAG_HINTS = {
+  animated: 'An animated background, drawn by a shader',
+  interactive: 'Reacts to what happens in Discord: messages, mentions, typing, calls',
+  audio: 'Moves with the sound Discord plays',
+  'see-through': 'Your desktop shows behind Discord',
+  editor: 'A palette from a code editor',
+};
+
+/** The theme's tags that the site knows. A catalog from before tags still has its shaders. */
+export function themeTags(t) {
+  const tags = Array.isArray(t.tags) ? t.tags.filter((tag) => typeof tag === 'string' && Object.hasOwn(TAGS, tag)) : [];
+  if (t.shader && !tags.includes('animated')) tags.push('animated');
+  return [...new Set(tags)];
+}
+
+/** The catalog showing only the themes with `tag`. */
+export const tagHref = (tag) => `./?tags=${encodeURIComponent(tag)}`;
+
+/** The theme's tags as links to the catalog filtered on each. */
+export function tagList(t, className = 'tags') {
+  const tags = themeTags(t);
+  if (!tags.length) return null;
+  return element('ul', { className, ariaLabel: 'Tags' }, ...tags.map((tag) =>
+    element('li', {}, element('a', { href: tagHref(tag), textContent: TAGS[tag], title: TAG_HINTS[tag] ?? '' }))));
+}
+
+/** As many tags as a theme can pick, as the store's checks allow. */
+export const MAX_TAGS = 4;
+
+/**
+ * A checkbox for each tag a theme can pick, in `box`: once MAX_TAGS are ticked, the others wait.
+ * Gives `get()`, the ticked tags, and `set(tags)`.
+ */
+export function tagPicker(box, name) {
+  box.replaceChildren(...Object.entries(TOPIC_TAGS).map(([tag, label]) =>
+    element('label', { title: TAG_HINTS[tag] ?? '' }, element('input', { type: 'checkbox', name, value: tag }), label)));
+  const inputs = [...box.querySelectorAll('input')];
+  const limit = () => {
+    const full = inputs.filter((input) => input.checked).length >= MAX_TAGS;
+    for (const input of inputs) input.disabled = full && !input.checked;
+  };
+  box.addEventListener('change', limit);
+  return {
+    get: () => inputs.filter((input) => input.checked).map((input) => input.value),
+    set(tags) {
+      for (const input of inputs) input.checked = tags.includes(input.value);
+      limit();
+    },
+  };
+}
+
 export function credit(t) {
   if (typeof t.source !== 'string' || !t.source.startsWith('https://')) return [];
   const license = typeof t.license === 'string' ? t.license : '';
@@ -480,8 +553,8 @@ export function themeCard(t) {
       element('li', { textContent: `v${t.version}` }),
       element('li', { textContent: `by ${t.author}` }),
       ...(t.light ? [element('li', { textContent: 'Dark & light' })] : []),
-      ...(t.shader ? [element('li', { textContent: 'Animated' })] : []),
       ...credit(t)),
+    tagList(t) ?? '',
     swatches,
     element('footer', {}, t.comingSoon ? soonTag() : downloadLink(t)));
   // The mouse over the card moves the shader, as over Discord's window.

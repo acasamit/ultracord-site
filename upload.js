@@ -3,7 +3,7 @@
 // then one link opens GitHub with the file ready for a pull request.
 import './site.js';
 import { shaderPreview } from './shader-preview.js';
-import { DISCORD, element, fetchThemes, paintSketch, sketch, slug, source } from './theme-kit.js';
+import { AUTO_TAGS, DISCORD, TOPIC_TAGS, element, fetchThemes, paintSketch, sketch, slug, source, tagPicker } from './theme-kit.js';
 
 const CHECKER = 'https://assets.ultracord.dev/theme-check.js';
 const REPO = 'https://github.com/acasamit/ultracord';
@@ -25,6 +25,9 @@ const notesBox = document.getElementById('notes-box');
 const notes = document.getElementById('notes');
 const send = document.getElementById('send');
 const sendStatus = document.getElementById('send-status');
+const tagOptions = document.getElementById('tag-options');
+const tagAuto = document.getElementById('tag-auto');
+const picker = tagPicker(tagOptions, 'tags');
 
 const drawn = sketch({ colors: DISCORD });
 preview.prepend(drawn);
@@ -40,11 +43,40 @@ let updating = null;
 let live = null;
 let liveKey = null;
 let shaderTimer = 0;
+// The theme whose tags on the store were put back into its update, so it happens once.
+let tagsKeptFor = null;
 
 /** The `@name` of the header comment, as the store reads it. */
 function title(css) {
   const comment = /\/\*([\s\S]*?)\*\//.exec(css)?.[1] ?? '';
   return /@name[ \t]+(.*)$/m.exec(comment)?.[1].trim() ?? '';
+}
+
+/** The words of the header's `@tags` line, or null without one. */
+function ownTags(css) {
+  const comment = /\/\*([\s\S]*?)\*\//.exec(css)?.[1] ?? '';
+  const line = /^[ \t]*\*?[ \t]*@tags[ \t]+([^\r\n]*)$/m.exec(comment);
+  return line ? line[1].toLowerCase().split(/[\s,]+/).filter(Boolean) : null;
+}
+
+/** `css` with its `@tags` line saying `tags`, after the `@author` line, or with none. */
+function withTags(css, tags) {
+  const header = /\/\*[\s\S]*?\*\//.exec(css);
+  if (!header) return css;
+  let block = header[0].replace(/^[ \t]*\*?[ \t]*@tags\b[^\r\n]*(?:\r?\n|$)/gm, '');
+  if (tags.length) {
+    const line = `@tags ${tags.join(', ')}`;
+    const eol = block.includes('\r\n') ? '\r\n' : '\n';
+    const fields = [...block.matchAll(/^([ \t]*\*?[ \t]*)@(\w+)\b[^\r\n]*/gm)];
+    const anchor = fields.find((field) => field[2] === 'author') ?? fields.at(-1);
+    if (anchor) {
+      const at = anchor.index + anchor[0].length;
+      block = `${block.slice(0, at)}${eol}${anchor[1]}${line}${block.slice(at)}`;
+    } else {
+      block = block.replace(/\s*\*\/$/, `${eol} * ${line}${eol} */`);
+    }
+  }
+  return css.slice(0, header.index) + block + css.slice(header.index + header[0].length);
 }
 
 /** Whether version `a` comes after `b`, both like 1.2.3. */
@@ -56,6 +88,7 @@ function newer(a, b) {
 }
 
 const sentence = (text) => `${text[0].toUpperCase()}${text.slice(1)}.`;
+const list = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items.join(''));
 
 /** The checked theme in the catalog's shape, which the preview reads. */
 function catalogShape(r) {
@@ -115,10 +148,12 @@ function update() {
   const errors = [];
   const warnings = [];
   let fields = {};
+  let autoTags = null;
   if (!name && title(css)) errors.push('the @name needs some Latin letters or digits, which make the file name');
   if (checkTheme) {
     const r = checkTheme(name || 'your-theme', css);
     fields = r.fields;
+    autoTags = r.autoTags ?? null;
     errors.push(...r.errors);
     warnings.push(...r.warnings);
     showPreview(catalogShape(r), true);
@@ -136,6 +171,19 @@ function update() {
       updating = existing;
     }
   }
+
+  // A file downloaded from the store has no @tags line: an update keeps the tags it has there.
+  const ownOnStore = updating ? (updating.tags ?? []).filter((tag) => Object.hasOwn(TOPIC_TAGS, tag)) : [];
+  if (updating && !ownTags(css) && ownOnStore.length && tagsKeptFor !== updating.name) {
+    tagsKeptFor = updating.name;
+    codeInput.value = withTags(css, ownOnStore);
+    update();
+    return;
+  }
+  picker.set(ownTags(css) ?? []);
+  const auto = autoTags ? Object.keys(AUTO_TAGS).filter((tag) => autoTags.includes(tag)) : [];
+  tagAuto.hidden = !auto.length;
+  tagAuto.textContent = `The store adds ${list(auto.map((tag) => AUTO_TAGS[tag]))} itself, from the shader.`;
 
   const unique = [...new Set(errors)];
   problems.replaceChildren(...unique.map((e) => element('li', { textContent: sentence(e) })));
@@ -185,6 +233,11 @@ async function load(file) {
 
 fileInput.addEventListener('change', () => load(fileInput.files[0]));
 codeInput.addEventListener('input', update);
+// Ticking a tag writes the file's @tags line, which the checks and the pull request then read.
+tagOptions.addEventListener('change', () => {
+  codeInput.value = withTags(codeInput.value, picker.get());
+  update();
+});
 modes.addEventListener('change', (event) => paintSketch(drawn, shown, event.target.value));
 
 // A file dropped anywhere on the page is read, not opened by the browser.

@@ -1,19 +1,29 @@
 // Every theme, with a search box, a sort order, a dark or light filter (a theme that follows
-// Discord's mode is under both) and a box that hides the animated ones, those with a shader. The
-// sort is kept in the address, like `?sort=downloads`, and so is a hidden `?animated=0`, so a
-// sorted list can be shared.
+// Discord's mode is under both) and tags: a click on one shows only the themes that have it, a
+// second click hides them. The sort and the tags are kept in the address, like
+// `?sort=downloads&tags=games,-animated`, so a filtered list can be shared.
 import './site.js';
-import { fetchThemes, fits, ratingScore, showStats, themeCard, themeStats } from './theme-kit.js';
+import {
+  AUTO_TAGS, TAGS, TAG_HINTS, TOPIC_TAGS, element, fetchThemes, fits, ratingScore, showStats, themeCard, themeStats,
+  themeTags,
+} from './theme-kit.js';
 
 const list = document.getElementById('themes-catalog');
 const status = document.getElementById('themes-status');
 const search = document.getElementById('theme-search');
 const sort = document.getElementById('theme-sort');
 const tones = document.querySelectorAll('input[name="tone"]');
-const animated = document.getElementById('theme-animated');
+const tagBox = document.getElementById('tag-filter');
+const chips = document.getElementById('tag-chips');
+const clear = document.getElementById('tag-clear');
 
 let entries = [];
 let stats = null;
+
+/** Each tag's state: "on" shows only the themes that have it, "off" hides them. */
+const picked = new Map();
+const NEXT = { '': 'on', on: 'off', off: '' };
+const SAID = { '': '', on: ', only these', off: ', hidden' };
 
 const stat = (entry, key) => stats?.[entry.theme.name]?.[key] ?? 0;
 // The most first, ties in the featured order.
@@ -30,8 +40,9 @@ function filter() {
   const query = search.value.trim().toLowerCase();
   const tone = document.querySelector('input[name="tone"]:checked').value;
   let shown = 0;
-  for (const { theme, item } of entries) {
-    const match = (!query || item.dataset.search.includes(query)) && fits(theme, tone) && (animated.checked || !theme.shader);
+  for (const { theme, item, tags } of entries) {
+    const match = (!query || item.dataset.search.includes(query)) && fits(theme, tone) &&
+      [...picked].every(([tag, state]) => tags.includes(tag) === (state === 'on'));
     item.hidden = !match;
     if (match) shown++;
   }
@@ -40,43 +51,89 @@ function filter() {
   status.textContent = shown === entries.length ? `${noun(shown)}.` : `${shown} of ${noun(entries.length)}.`;
 }
 
+/** The address with `key` set to `value`, or without it when `value` is empty. */
+function keep(key, value) {
+  const url = new URL(location.href);
+  if (value) url.searchParams.set(key, value);
+  else url.searchParams.delete(key);
+  // The box that hid the animated themes before tags.
+  url.searchParams.delete('animated');
+  // Commas read better than %2C, and mean the same in a query.
+  url.search = url.searchParams.toString().replace(/%2C/gi, ',');
+  history.replaceState(null, '', url);
+}
+
 function order() {
   const by = ORDERS[sort.value] ?? ORDERS.featured;
   list.append(...[...entries].sort(by).map((entry) => entry.item));
-  const url = new URL(location.href);
-  if (sort.value === 'featured') url.searchParams.delete('sort');
-  else url.searchParams.set('sort', sort.value);
-  history.replaceState(null, '', url);
+  keep('sort', sort.value === 'featured' ? '' : sort.value);
 }
 
-/** Shows or hides the animated themes, and keeps it in the address when they are hidden. */
-function toggleAnimated() {
+/** One button per tag that some theme has, with how many have it: the theme's own tags, then the store's. */
+function drawChips() {
+  const counts = new Map();
+  for (const { tags } of entries) for (const tag of tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  const chip = (tag) => {
+    const button = element('button', { type: 'button', className: 'tag-chip', title: TAG_HINTS[tag] ?? '' },
+      element('span', { className: 'tag-mark', ariaHidden: 'true' }),
+      element('span', { className: 'tag-name', textContent: TAGS[tag] }),
+      element('span', { className: 'tag-count', textContent: ` ${counts.get(tag)}` }),
+      element('span', { className: 'visually-hidden tag-state' }));
+    button.dataset.tag = tag;
+    return button;
+  };
+  const group = (tags) => Object.keys(tags).filter((tag) => counts.has(tag)).map(chip);
+  const topics = group(TOPIC_TAGS);
+  const auto = group(AUTO_TAGS);
+  chips.replaceChildren(...topics, ...(topics.length && auto.length ? [element('span', { className: 'tag-gap', ariaHidden: 'true' })] : []), ...auto);
+  // A tag from the address that no theme has would hide everything without a button to undo it.
+  for (const tag of picked.keys()) if (!counts.has(tag)) picked.delete(tag);
+  tagBox.hidden = !counts.size;
+}
+
+/** The buttons, the list and the address after the tags changed. */
+function applyTags() {
+  for (const button of chips.querySelectorAll('.tag-chip')) {
+    const state = picked.get(button.dataset.tag) ?? '';
+    button.dataset.state = state;
+    button.querySelector('.tag-state').textContent = SAID[state];
+  }
+  clear.hidden = !picked.size;
   filter();
-  const url = new URL(location.href);
-  if (animated.checked) url.searchParams.delete('animated');
-  else url.searchParams.set('animated', '0');
-  history.replaceState(null, '', url);
+  keep('tags', [...picked].map(([tag, state]) => (state === 'off' ? `-${tag}` : tag)).join(','));
 }
 
-async function load() {
+function readAddress() {
   const query = new URLSearchParams(location.search);
   const wanted = query.get('sort');
   if (wanted && wanted in ORDERS) sort.value = wanted;
-  if (query.get('animated') === '0') animated.checked = false;
+  for (const word of (query.get('tags') ?? '').split(',')) {
+    const tag = word.replace(/^-/, '');
+    if (Object.hasOwn(TAGS, tag)) picked.set(tag, word.startsWith('-') ? 'off' : 'on');
+  }
+  // `?animated=0`, from the box that hid the animated themes before tags.
+  if (query.get('animated') === '0') picked.set('animated', 'off');
+}
+
+async function load() {
+  readAddress();
   try {
     // A local preview can point at a sample file: ?themes=./sample.json
     const themes = await fetchThemes();
     entries = themes.map((theme, rank) => {
       const item = themeCard(theme);
-      item.dataset.search = `${theme.title} ${theme.description} ${theme.author}${theme.shader ? ' animated shader' : ''}`.toLowerCase();
-      return { theme, item, rank };
+      const tags = themeTags(theme);
+      item.dataset.search = [theme.title, theme.description, theme.author, ...tags.map((tag) => TAGS[tag]), theme.shader ? 'shader' : '']
+        .join(' ').toLowerCase();
+      return { theme, item, rank, tags };
     });
     list.replaceChildren(...entries.map((entry) => entry.item));
     if (!entries.length) {
       status.textContent = 'No themes yet. The first ones are on their way.';
       return;
     }
-    filter();
+    drawChips();
+    applyTags();
     order();
   } catch {
     status.textContent = 'The themes could not be loaded. Try again in a moment.';
@@ -95,5 +152,28 @@ async function load() {
 search.addEventListener('input', filter);
 sort.addEventListener('change', order);
 for (const tone of tones) tone.addEventListener('change', filter);
-animated.addEventListener('change', toggleAnimated);
+chips.addEventListener('click', (event) => {
+  const button = event.target.closest('.tag-chip');
+  if (!button) return;
+  const next = NEXT[picked.get(button.dataset.tag) ?? ''];
+  if (next) picked.set(button.dataset.tag, next);
+  else picked.delete(button.dataset.tag);
+  applyTags();
+});
+clear.addEventListener('click', () => {
+  picked.clear();
+  applyTags();
+});
+// A tag on a card filters the list here, rather than loading the page again.
+list.addEventListener('click', (event) => {
+  const link = event.target.closest('.tags a');
+  if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const tag = new URL(link.href).searchParams.get('tags');
+  if (!Object.hasOwn(TAGS, tag)) return;
+  event.preventDefault();
+  picked.clear();
+  picked.set(tag, 'on');
+  applyTags();
+  tagBox.scrollIntoView({ block: 'nearest' });
+});
 load();

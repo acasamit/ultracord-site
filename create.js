@@ -4,6 +4,7 @@
 import './site.js';
 import {
   COLORS, CONTRAST, DISCORD, DISCORD_LIGHT, FINE, contrast, element, fetchThemes, look, paintSketch, saveFile, sketch, slug,
+  tagPicker,
 } from './theme-kit.js';
 
 const NEW_FILE = 'https://github.com/acasamit/ultracord/new/main';
@@ -29,6 +30,7 @@ const code = document.getElementById('theme-css');
 const download = document.getElementById('download');
 const propose = document.getElementById('propose');
 const proposeStatus = document.getElementById('propose-status');
+const tags = tagPicker(document.getElementById('tag-options'), 'tags');
 
 let catalog = [];
 
@@ -152,6 +154,7 @@ function current() {
     name: oneLine(nameInput.value),
     description: oneLine(descriptionInput.value),
     author: oneLine(authorInput.value),
+    tags: tags.get(),
   };
 }
 
@@ -167,6 +170,7 @@ function css(t) {
     ` * @description ${t.description || 'A theme made on ultracord.dev.'}`,
     ' * @version 1.0.0',
     ` * @author ${t.author || 'you'}`,
+    ...(t.tags.length ? [` * @tags ${t.tags.join(', ')}`] : []),
   ];
   if (t.theme.light) {
     // Each version in its own block, so a color fine-tuned in one stays out of the other. The
@@ -261,7 +265,7 @@ function saveDraft(t) {
     localStorage.setItem(DRAFT, JSON.stringify({
       versions, light: hasLight(), editing,
       radiusScale: t.theme.radiusScale, name: t.name, description: t.description, author: t.author,
-      start: startFrom.value,
+      tags: t.tags, start: startFrom.value,
     }));
   } catch {}
 }
@@ -296,6 +300,7 @@ function loadDraft() {
     nameInput.value = String(draft.name ?? '');
     descriptionInput.value = String(draft.description ?? '');
     authorInput.value = String(draft.author ?? '');
+    tags.set(Array.isArray(draft.tags) ? draft.tags : []);
     return String(draft.start ?? '');
   } catch {
     return false;

@@ -91,6 +91,12 @@
       <section id="result" class="upload-result" aria-labelledby="result-title" hidden>
         <h2 id="result-title">The checks</h2>
         <p class="file-name">It goes in <code id="target"></code></p>
+        <fieldset class="tag-picker" aria-describedby="tags-help">
+          <legend>Tags</legend>
+          <p id="tags-help" class="help">Pick up to 4 that fit, so people find your theme in the catalog. They go in the file's <code>@tags</code> line.</p>
+          <div id="tag-options" class="tag-options"></div>
+          <p id="tag-auto" class="help" hidden></p>
+        </fieldset>
         <p id="verdict" class="verdict" role="status"></p>
         <ul id="problems" class="problems"></ul>
         <div id="notes-box" hidden>
