@@ -1,5 +1,5 @@
 // Every theme, with a search box, a sort order, a dark or light filter (a theme that follows
-// Discord's mode is under both) and tags: a click on one shows only the themes that have it, a
+// Discord's mode is under both) and tags: a click on some shows the themes that have any of them, a
 // second click hides them. The sort and the tags are kept in the address, like
 // `?sort=downloads&tags=games,-animated`, so a filtered list can be shared. The previews of the
 // animated themes switch between Discord and their shader alone, or stay on one of them.
@@ -42,10 +42,10 @@ let veilLast = 0;
 let entries = [];
 let stats = null;
 
-/** Each tag's state: "on" shows only the themes that have it, "off" hides them. */
+/** Each tag's state: "on" shows the themes that have it (or another tag "on"), "off" hides them. */
 const picked = new Map();
 const NEXT = { '': 'on', on: 'off', off: '' };
-const SAID = { '': '', on: ', only these', off: ', hidden' };
+const SAID = { '': '', on: ', shown', off: ', hidden' };
 
 const stat = (entry, key) => stats?.[entry.theme.name]?.[key] ?? 0;
 // The most first, ties in the featured order.
@@ -61,10 +61,13 @@ const ORDERS = {
 function filter() {
   const query = search.value.trim().toLowerCase();
   const tone = document.querySelector('input[name="tone"]:checked').value;
+  // A theme shows with any of the tags turned on, and none of those turned off.
+  const on = [...picked].filter(([, state]) => state === 'on').map(([tag]) => tag);
+  const off = [...picked].filter(([, state]) => state === 'off').map(([tag]) => tag);
   let shown = 0;
   for (const { theme, item, tags } of entries) {
     const match = (!query || item.dataset.search.includes(query)) && fits(theme, tone) &&
-      [...picked].every(([tag, state]) => tags.includes(tag) === (state === 'on'));
+      (!on.length || on.some((tag) => tags.includes(tag))) && !off.some((tag) => tags.includes(tag));
     item.hidden = !match;
     if (match) shown++;
   }
