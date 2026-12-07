@@ -1,7 +1,8 @@
 // Every theme, with a search box, a sort order, a dark or light filter (a theme that follows
 // Discord's mode is under both) and tags: a click on one shows only the themes that have it, a
 // second click hides them. The sort and the tags are kept in the address, like
-// `?sort=downloads&tags=games,-animated`, so a filtered list can be shared.
+// `?sort=downloads&tags=games,-animated`, so a filtered list can be shared. The previews of the
+// animated themes switch between Discord and their shader alone, or stay on one of them.
 import './site.js';
 import {
   AUTO_TAGS, TAGS, TAG_HINTS, TOPIC_TAGS, element, fetchThemes, fits, ratingScore, showStats, themeCard, themeStats,
@@ -16,6 +17,16 @@ const tones = document.querySelectorAll('input[name="tone"]');
 const tagBox = document.getElementById('tag-filter');
 const chips = document.getElementById('tag-chips');
 const clear = document.getElementById('tag-clear');
+const previews = document.querySelectorAll('input[name="previews"]');
+
+// How the previews show a shader: "auto" switches between Discord and the shader alone, kept in
+// this browser. With less motion asked for, they stay on Discord unless picked otherwise.
+const VIEW = 'ultracord-previews';
+const VIEWS = ['auto', 'discord', 'shader'];
+// How long each view stays in "auto", in milliseconds.
+const SHOW_DISCORD = 6000;
+const SHOW_SHADER = 5000;
+let viewTimer = 0;
 
 let entries = [];
 let stats = null;
@@ -103,6 +114,27 @@ function applyTags() {
   keep('tags', [...picked].map(([tag, state]) => (state === 'off' ? `-${tag}` : tag)).join(','));
 }
 
+/** The shader alone on the animated previews, or Discord over it, then the other after a while in "auto". */
+function showShader(on, view) {
+  list.classList.toggle('shows-shader', on);
+  clearTimeout(viewTimer);
+  if (view === 'auto') viewTimer = setTimeout(() => showShader(!on, view), on ? SHOW_SHADER : SHOW_DISCORD);
+}
+
+function setView(view) {
+  for (const input of previews) input.checked = input.value === view;
+  showShader(view === 'shader', view);
+}
+
+function readView() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(VIEW);
+  } catch {}
+  if (VIEWS.includes(saved)) return saved;
+  return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'discord' : 'auto';
+}
+
 function readAddress() {
   const query = new URLSearchParams(location.search);
   const wanted = query.get('sort');
@@ -149,6 +181,15 @@ async function load() {
   order();
 }
 
+for (const input of previews) {
+  input.addEventListener('change', () => {
+    setView(input.value);
+    try {
+      localStorage.setItem(VIEW, input.value);
+    } catch {}
+  });
+}
+setView(readView());
 search.addEventListener('input', filter);
 sort.addEventListener('change', order);
 for (const tone of tones) tone.addEventListener('change', filter);

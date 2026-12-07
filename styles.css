@@ -2859,6 +2859,18 @@ button.button {
   visibility: hidden;
 }
 
+/* The catalog's previews of animated themes: Discord's window fades out to leave the shader alone,
+   where it runs or has a still, then comes back. */
+.theme-cards.shows-shader .tp:is(.is-live, .has-still) .tp-app {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-cards .tp-app {
+    transition: opacity 0.8s ease;
+  }
+}
+
 /* The theme's settings, under the preview, beside it in full screen. */
 .shader-settings {
   display: grid;
