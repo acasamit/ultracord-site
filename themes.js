@@ -5,8 +5,8 @@
 // animated themes switch between Discord and their shader alone, or stay on one of them.
 import './site.js';
 import {
-  AUTO_TAGS, TAGS, TAG_HINTS, TOPIC_TAGS, element, fetchThemes, fits, ratingScore, showStats, themeCard, themeStats,
-  themeTags,
+  AUTO_TAGS, TAGS, TAG_HINTS, TOPIC_TAGS, cardPreviews, element, fetchThemes, fits, ratingScore, showStats, themeCard,
+  themeStats, themeTags,
 } from './theme-kit.js';
 
 const list = document.getElementById('themes-catalog');
@@ -27,6 +27,17 @@ const VIEWS = ['auto', 'discord', 'shader'];
 const SHOW_DISCORD = 6000;
 const SHOW_SHADER = 5000;
 let viewTimer = 0;
+
+// Some shaders darken themselves under Discord's text with a "Dark veil" setting. Shown alone here,
+// they lift it, in step with Discord's window fading out (styles.css, 0.8 s), and put it back after.
+// The theme's own page keeps it.
+const VEIL_FADE = 800;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// How much of each veil shows, from 0 to 1 (its default), and where it is going.
+let veil = 1;
+let veilGoal = 1;
+let veilFrame = 0;
+let veilLast = 0;
 
 let entries = [];
 let stats = null;
@@ -114,9 +125,38 @@ function applyTags() {
   keep('tags', [...picked].map(([tag, state]) => (state === 'off' ? `-${tag}` : tag)).join(','));
 }
 
+/** The veil setting of a card's shader, a number named or labeled "veil", or null. */
+function veilOf(preview) {
+  return preview?.params.find((param) => param.kind === 'number' && /veil/i.test(`${param.name} ${param.label}`)) ?? null;
+}
+
+/** Gives each veil its share of its default, the default itself (no value) at 1. */
+function paintVeils() {
+  for (const { preview, veilParam } of entries) {
+    if (veilParam) preview.set(veilParam.name, veil === 1 ? undefined : veilParam.default * veil);
+  }
+}
+
+function stepVeils(ms) {
+  // The first frame only notes the time. With less motion asked for, the veil jumps, as the window does.
+  const step = calm.matches ? 1 : veilLast ? (ms - veilLast) / VEIL_FADE : 0;
+  veilLast = ms;
+  veil = veilGoal > veil ? Math.min(veilGoal, veil + step) : Math.max(veilGoal, veil - step);
+  paintVeils();
+  veilFrame = veil === veilGoal ? 0 : requestAnimationFrame(stepVeils);
+}
+
+function fadeVeils(lifted) {
+  veilGoal = lifted ? 0 : 1;
+  if (veilFrame || veil === veilGoal) return;
+  veilLast = 0;
+  veilFrame = requestAnimationFrame(stepVeils);
+}
+
 /** The shader alone on the animated previews, or Discord over it, then the other after a while in "auto". */
 function showShader(on, view) {
   list.classList.toggle('shows-shader', on);
+  fadeVeils(on);
   clearTimeout(viewTimer);
   if (view === 'auto') viewTimer = setTimeout(() => showShader(!on, view), on ? SHOW_SHADER : SHOW_DISCORD);
 }
@@ -157,9 +197,12 @@ async function load() {
       const tags = themeTags(theme);
       item.dataset.search = [theme.title, theme.description, theme.author, ...tags.map((tag) => TAGS[tag]), theme.shader ? 'shader' : '']
         .join(' ').toLowerCase();
-      return { theme, item, rank, tags };
+      const preview = cardPreviews.get(item) ?? null;
+      return { theme, item, rank, tags, preview, veilParam: veilOf(preview) };
     });
     list.replaceChildren(...entries.map((entry) => entry.item));
+    // The previews may open on the shader alone, already lifting their veils.
+    paintVeils();
     if (!entries.length) {
       status.textContent = 'No themes yet. The first ones are on their way.';
       return;

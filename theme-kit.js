@@ -534,6 +534,9 @@ export function soonTag(className = 'button button-small') {
   return element('span', { className: `${className} is-soon`, textContent: 'Coming soon' });
 }
 
+/** Each card's running shader preview (see shaderPreview), by the card's list item. */
+export const cardPreviews = new WeakMap();
+
 /** A card with the theme's sketch and palette. The whole card opens the theme's page. */
 export function themeCard(t) {
   const colors = palette(t);
@@ -558,11 +561,13 @@ export function themeCard(t) {
     swatches,
     element('footer', {}, t.comingSoon ? soonTag() : downloadLink(t)));
   // The mouse over the card moves the shader, as over Discord's window.
-  if (t.shader) shaderPreview(drawn, t.shader, { host: article });
+  const live = t.shader ? shaderPreview(drawn, t.shader, { host: article }) : null;
   article.style.setProperty('--tp-accent', colors['accent-color']);
   article.dataset.theme = t.name;
   if (t.comingSoon) article.dataset.soon = '';
-  return element('li', {}, article);
+  const item = element('li', {}, article);
+  if (live) cardPreviews.set(item, live);
+  return item;
 }
 
 /* Downloads, ratings and comments, which the store counts every hour and after each comment. */
