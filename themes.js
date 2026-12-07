@@ -1,6 +1,7 @@
-// Every theme, with a search box, a sort order and a dark or light filter (a theme that follows
-// Discord's mode is under both). The sort is kept in the address, like `?sort=downloads`,
-// so a sorted list can be shared.
+// Every theme, with a search box, a sort order, a dark or light filter (a theme that follows
+// Discord's mode is under both) and a box that hides the animated ones, those with a shader. The
+// sort is kept in the address, like `?sort=downloads`, and so is a hidden `?animated=0`, so a
+// sorted list can be shared.
 import './site.js';
 import { fetchThemes, fits, ratingScore, showStats, themeCard, themeStats } from './theme-kit.js';
 
@@ -9,6 +10,7 @@ const status = document.getElementById('themes-status');
 const search = document.getElementById('theme-search');
 const sort = document.getElementById('theme-sort');
 const tones = document.querySelectorAll('input[name="tone"]');
+const animated = document.getElementById('theme-animated');
 
 let entries = [];
 let stats = null;
@@ -29,7 +31,7 @@ function filter() {
   const tone = document.querySelector('input[name="tone"]:checked').value;
   let shown = 0;
   for (const { theme, item } of entries) {
-    const match = (!query || item.dataset.search.includes(query)) && fits(theme, tone);
+    const match = (!query || item.dataset.search.includes(query)) && fits(theme, tone) && (animated.checked || !theme.shader);
     item.hidden = !match;
     if (match) shown++;
   }
@@ -47,9 +49,20 @@ function order() {
   history.replaceState(null, '', url);
 }
 
+/** Shows or hides the animated themes, and keeps it in the address when they are hidden. */
+function toggleAnimated() {
+  filter();
+  const url = new URL(location.href);
+  if (animated.checked) url.searchParams.delete('animated');
+  else url.searchParams.set('animated', '0');
+  history.replaceState(null, '', url);
+}
+
 async function load() {
-  const wanted = new URLSearchParams(location.search).get('sort');
+  const query = new URLSearchParams(location.search);
+  const wanted = query.get('sort');
   if (wanted && wanted in ORDERS) sort.value = wanted;
+  if (query.get('animated') === '0') animated.checked = false;
   try {
     // A local preview can point at a sample file: ?themes=./sample.json
     const themes = await fetchThemes();
@@ -82,4 +95,5 @@ async function load() {
 search.addEventListener('input', filter);
 sort.addEventListener('change', order);
 for (const tone of tones) tone.addEventListener('change', filter);
+animated.addEventListener('change', toggleAnimated);
 load();

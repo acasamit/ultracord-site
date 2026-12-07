@@ -2161,6 +2161,17 @@ button.button {
   }
 }
 
+/* The box that hides the animated themes, as tall as the filters beside it. */
+.catalog-animated {
+  padding-inline: 1rem;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+
+  input {
+    accent-color: var(--red-button);
+  }
+}
+
 .segmented {
   margin: 0;
   padding: 0;
@@ -2635,8 +2646,139 @@ button.button {
   display: none;
 }
 
-.preview-full {
+/* At the bar's end: Discord or the shader alone, the settings, full screen. */
+.preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
   margin-inline-start: auto;
+
+  .button[aria-expanded="true"]::after {
+    background: color-mix(in srgb, var(--tp-accent, var(--red)) 32%, var(--ink));
+  }
+}
+
+.preview-views label {
+  min-block-size: 2.25rem;
+  padding-inline: 0.875rem;
+}
+
+/* The shader alone: Discord's window goes, its place stays. */
+.tp.is-shader-only .tp-app {
+  visibility: hidden;
+}
+
+/* The theme's settings, under the preview, beside it in full screen. */
+.shader-settings {
+  display: grid;
+  gap: 0.875rem;
+  margin-block-start: 1rem;
+  padding: 1rem 1.125rem 1.125rem;
+  border: 1px solid var(--line);
+  border-block-start: 3px solid var(--tp-accent, var(--line-strong));
+  background: var(--panel);
+
+  &[hidden] {
+    display: none;
+  }
+
+  .help {
+    font-size: 0.8125rem;
+  }
+}
+
+.settings-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+
+  h3 {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: 0.875rem 1.5rem;
+}
+
+.setting {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-inline-size: 0;
+
+  > label {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .check {
+    min-block-size: 2.25rem;
+    font-size: 0.875rem;
+
+    input {
+      accent-color: var(--tp-accent, var(--red-button));
+    }
+  }
+
+  .range-row {
+    gap: 0.75rem;
+
+    input {
+      min-block-size: 2rem;
+      accent-color: var(--tp-accent, var(--red-button));
+    }
+
+    output {
+      min-inline-size: 4ch;
+      font-size: 0.875rem;
+      text-align: end;
+    }
+  }
+
+  select,
+  input[type="number"] {
+    min-block-size: 2.25rem;
+    box-sizing: border-box;
+    inline-size: 100%;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--line-strong);
+    background: var(--ink);
+    color: var(--bone);
+    font: inherit;
+    font-size: 0.9375rem;
+  }
+
+  input[type="color"] {
+    inline-size: 100%;
+    block-size: 2.25rem;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    background: none;
+    cursor: pointer;
+
+    &::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    &::-webkit-color-swatch {
+      border: 0;
+    }
+
+    &::-moz-color-swatch {
+      border: 0;
+    }
+  }
+}
+
+.install-note {
+  margin: 1rem 0 0;
+  color: var(--muted);
 }
 
 /* Full screen, or a layer over the page where the browser has none: the bar on top, then Discord
@@ -2655,9 +2797,26 @@ html.has-full-preview {
   z-index: 100;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   background: var(--ink);
 
+  .shader-settings {
+    grid-row: 2;
+    grid-column: 2;
+    inline-size: min(20rem, 36vw);
+    align-content: start;
+    margin: 0;
+    overflow-y: auto;
+    border: 0;
+    border-inline-start: 1px solid var(--line);
+  }
+
+  .settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .preview-bar {
+    grid-column: 1 / -1;
     order: -1;
     align-items: center;
     gap: 0.625rem 1.25rem;
@@ -2702,6 +2861,21 @@ html.has-full-preview {
 @media (width < 40rem) {
   .preview-stage.is-full :is(.preview-name, .preview-tip) {
     display: none;
+  }
+
+  /* On a phone the settings go under the preview. */
+  .preview-stage.is-full {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+
+    .shader-settings {
+      grid-row: 3;
+      grid-column: 1;
+      inline-size: auto;
+      max-block-size: 40dvh;
+      border-inline-start: 0;
+      border-block-start: 1px solid var(--line);
+    }
   }
 }
 

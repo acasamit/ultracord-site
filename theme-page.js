@@ -33,7 +33,8 @@ const REACTS = [
   ['mention', 'mentions'],
   ['dm', 'DMs'],
   ['sent', 'what you send'],
-  ['typing', 'typing'],
+  ['typed', 'your typing'],
+  ['typing', 'others typing'],
   ['in_voice', 'calls'],
   ['audio', 'the sound of Discord'],
   ['date', 'the time of day'],
@@ -43,7 +44,7 @@ const EVENTS = [
   ['mention', 'Mention', 'Someone mentions you'],
   ['dm', 'DM', 'A direct message comes in'],
   ['sent', 'Send', 'You send a message'],
-  ['typing', 'Typing', 'Someone starts typing'],
+  ['typing', 'Someone types', 'Someone starts typing'],
 ];
 
 const date = (iso) => {
@@ -96,13 +97,15 @@ function show(t, stats) {
   // The theme maker makes palettes, so a shader theme has no copy to edit there.
   document.getElementById('theme-actions').replaceChildren(...[
     t.comingSoon ? soonTag('button') : withIcon(downloadLink(t, 'button'), svgIcon(STAT_ICONS.downloads, { className: 'button-icon' })),
-    t.comingSoon && element('p', { className: 'side-note', textContent: 'Released Sunbird does not draw theme shaders yet. You can get this theme once a release does.' }),
+    t.comingSoon && element('p', { className: 'side-note', textContent: 'Shader Background does not draw this theme yet. You can get it once a release does.' }),
+    t.needsUpdate && element('p', { className: 'side-note', textContent: 'Needs the next Shader Background update. See Use it below.' }),
     !t.shader && withIcon(element('a', { className: 'button button-ghost', href: `create.html?from=${encodeURIComponent(t.name)}`, textContent: 'Edit a copy' }),
       svgIcon(EDIT, { className: 'button-icon' })),
     withIcon(element('a', { className: 'button button-ghost', href: `${SOURCE}${t.name}/${t.name}.theme.css`, textContent: 'Source' }),
       svgIcon(GITHUB, { viewBox: '0 0 16 16', fill: true, className: 'button-icon' })),
   ].filter(Boolean));
   if (t.comingSoon) comingSoon();
+  else if (t.shader) useWithShaders(t);
 
   const radius = typeof t.radiusScale === 'number' ? t.radiusScale : 1;
   const original = typeof t.source === 'string' && t.source.startsWith('https://')
@@ -120,6 +123,7 @@ function show(t, stats) {
     ['Corners', radius === 1 ? "Discord's own" : `${radius} × Discord's`],
     ['Background', t.shader ? `An animated shader${t.shader.backdrop === 'blur' ? ', over your blurred desktop' : ''}` : null],
     ['Reacts to', reacts(t.shader)],
+    ['Settings', t.shader?.params?.length ? `${t.shader.params.length}, to try in the preview` : null],
     ['Status', t.comingSoon ? 'Coming soon' : null],
     ['Size', typeof t.size === 'number' ? `${t.size.toLocaleString('en')} bytes` : null],
     [t.shader ? 'Shader' : 'Palette', original],
@@ -136,7 +140,8 @@ function show(t, stats) {
 /** What a shader reacts to, in words, or null. */
 function reacts(shader) {
   const reads = shader?.reads ?? [];
-  const named = REACTS.filter(([key]) => reads.includes(key) || (key === 'in_voice' && reads.includes('voice_changed')));
+  const named = REACTS.filter(([key]) => reads.includes(key) || (key === 'in_voice' && reads.includes('voice_changed')) ||
+    (key === 'typed' && reads.includes('began_typing')));
   return named.length ? list.format(named.map(([, words]) => words)) : null;
 }
 
@@ -144,16 +149,44 @@ function reacts(shader) {
 function comingSoon() {
   const use = document.getElementById('use-title').parentElement;
   use.replaceChildren(document.getElementById('use-title'),
-    element('p', { className: 'install-intro', textContent: 'This theme draws its background with a shader, which released Sunbird does not do yet. It will be here to download once a release does. Until then the preview above runs the theme\'s own shader in your browser, as Sunbird will.' }));
+    element('p', { className: 'install-intro', textContent: 'This theme draws its background with a shader, which Shader Background does not do for it yet. It will be here to download once a release does. Until then the preview above runs the theme\'s own shader in your browser, as Discord will.' }));
+}
+
+/** A theme with a shader needs the Shader Background plugin too, which draws it. */
+function useWithShaders(t) {
+  const steps = [
+    'Install desktop-themes and Shader Background from Sunbird\'s plugin catalog. Shader Background runs native code, so Sunbird asks you to allow it first.',
+    'Press Download above.',
+    'In desktop-themes, press Open themes folder and put the file there.',
+    'Reload the plugins and pick the theme under Theme. Shader Background draws its background behind Discord.',
+  ];
+  const ways = document.querySelector('.install-ways');
+  ways.replaceChildren(element('article', { className: 'way' },
+    element('h3', { textContent: 'With Shader Background' }),
+    element('p', { textContent: 'This theme animates its background with a shader. desktop-themes applies its colors, and the Shader Background plugin draws the shader.' }),
+    element('ol', { className: 'way-steps' }, ...steps.map((step) => element('li', { textContent: step })))));
+  const notes = [
+    t.needsUpdate && 'This one needs the next Shader Background update, which brings named pictures and your own typing to shaders. Until it is out, Shader Background cannot draw it.',
+    t.shader.settingsBaked && 'Shader Background has no settings yet, so the file you download runs with the defaults the preview starts with.',
+  ].filter(Boolean);
+  ways.after(...notes.map((text) => element('p', { className: 'install-note', textContent: text })));
 }
 
 /** Buttons that set off what the shader reacts to, as Discord would. */
 function controls(shader, live) {
   const reads = shader.reads ?? [];
+  let typing = null;
   const buttons = EVENTS.filter(([event]) => reads.includes(event) || (event === 'message' && reads.includes('messages')))
     .map(([event, label, title]) => {
       const button = element('button', { type: 'button', className: 'button button-small button-ghost', textContent: label, title });
-      button.addEventListener('click', () => live.fire(event));
+      button.addEventListener('click', () => {
+        // Sending a message ends your typing, as in Discord.
+        if (event === 'sent' && typing?.getAttribute('aria-pressed') === 'true') {
+          typing.setAttribute('aria-pressed', 'false');
+          live.type(false);
+        }
+        live.fire(event);
+      });
       return button;
     });
   const toggle = (label, title, on, set) => {
@@ -166,6 +199,11 @@ function controls(shader, live) {
     });
     return button;
   };
+  if (reads.includes('typed') || reads.includes('began_typing')) {
+    typing = toggle('You type', 'You type in the message box, which Discord says every few seconds', false, (on) => live.type(on));
+    const sent = buttons.findIndex((button) => button.textContent === 'Send');
+    buttons.splice(sent < 0 ? buttons.length : sent, 0, typing);
+  }
   if (reads.includes('in_voice') || reads.includes('voice_changed')) buttons.push(toggle('In a call', 'Join or leave a voice call', false, (on) => live.call(on)));
   if (reads.includes('audio')) buttons.push(toggle('Music', 'Sound playing in Discord, made up here', true, (on) => live.music(on)));
   const hints = [
@@ -185,21 +223,34 @@ function controls(shader, live) {
 function preview(t) {
   const drawn = sketch(t);
   const tools = [];
+  const actions = [];
   let note = null;
+  let panel = null;
   if (t.shader) {
     note = element('p', { className: 'help', hidden: true });
-    let panel = null;
+    // What only means something while the shader runs: it goes when it cannot.
+    const running = [];
     const live = shaderPreview(drawn, t.shader, {
       sharp: true,
       onError: (message) => {
         const said = /[.!?]$/.test(message) ? message : `${message}.`;
         note.textContent = t.shader.still ? `${said} Here is a still of it instead.` : message;
         note.hidden = false;
-        panel?.remove();
+        for (const node of running) node.remove();
+        drawn.classList.remove('is-shader-only');
       },
     });
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) panel = controls(t.shader, live);
-    if (panel) tools.push(panel);
+    const events = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : controls(t.shader, live);
+    if (events) tools.push(events);
+    panel = settings(t, live);
+    const view = views(drawn);
+    actions.push(view);
+    running.push(...[events, view, panel].filter(Boolean));
+    if (panel) {
+      const toggle = settingsToggle(panel);
+      actions.push(toggle);
+      running.push(toggle);
+    }
   } else if (t.light) {
     tools.push(modes(drawn, t));
   }
@@ -208,8 +259,94 @@ function preview(t) {
   stage.append(element('div', { className: 'preview-bar' },
     element('p', { className: 'preview-name', textContent: t.title }),
     element('p', { className: 'preview-tip', textContent: 'Point at things and right-click a message, as in Discord.' }),
-    ...tools, fullScreen(stage, drawn, discord)));
+    ...tools,
+    element('div', { className: 'preview-actions' }, ...actions, fullScreen(stage, drawn, discord))));
+  if (panel) stage.append(panel);
   return note ? [stage, note] : [stage];
+}
+
+/** The switch between the theme over Discord and its shader alone. */
+function views(drawn) {
+  const option = (value, label, checked) => element('label', {},
+    element('input', { type: 'radio', name: 'preview-view', value, checked }), ` ${label}`);
+  const fieldset = element('fieldset', { className: 'segmented preview-modes preview-views' },
+    element('legend', { className: 'visually-hidden', textContent: 'Show' }),
+    element('div', { className: 'segmented-options' }, option('discord', 'Discord', true), option('shader', 'Shader only', false)));
+  fieldset.addEventListener('change', (event) => drawn.classList.toggle('is-shader-only', event.target.value === 'shader'));
+  return fieldset;
+}
+
+/** The button that shows or hides the settings. */
+function settingsToggle(panel) {
+  const button = element('button', { type: 'button', className: 'button button-small button-ghost', textContent: 'Settings' });
+  button.setAttribute('aria-expanded', 'true');
+  button.setAttribute('aria-controls', panel.id);
+  button.addEventListener('click', () => {
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    button.setAttribute('aria-expanded', String(open));
+    panel.hidden = !open;
+  });
+  return button;
+}
+
+/** The theme's settings (`@param`), which change the preview as you pick them, or null. */
+function settings(t, live) {
+  if (!live.params.length) return null;
+  const resets = [];
+  const rows = live.params.map((param) => {
+    const id = `setting-${param.name}`;
+    if (param.kind === 'switch') {
+      const input = element('input', { type: 'checkbox', id, checked: param.default });
+      input.addEventListener('change', () => live.set(param.name, input.checked));
+      resets.push(() => (input.checked = param.default));
+      return element('div', { className: 'setting' }, element('label', { className: 'check' }, input, ` ${param.label}`));
+    }
+    let input;
+    let field;
+    if (param.kind === 'color') {
+      input = element('input', { type: 'color', id, value: param.default });
+      input.addEventListener('input', () => live.set(param.name, input.value));
+      field = input;
+    } else if (param.kind === 'select') {
+      input = element('select', { id }, ...param.options.map((option) => element('option', { value: option, textContent: option })));
+      input.value = param.default;
+      input.addEventListener('change', () => live.set(param.name, input.value));
+      field = input;
+    } else if ('min' in param) {
+      // About a hundred steps from end to end, on round numbers.
+      const step = 10 ** Math.floor(Math.log10((param.max - param.min) / 100));
+      const digits = Math.max(0, -Math.round(Math.log10(step)));
+      input = element('input', { type: 'range', id, min: param.min, max: param.max, step, value: param.default });
+      const output = element('output');
+      output.setAttribute('for', id);
+      const say = () => (output.textContent = Number(input.value).toFixed(digits));
+      say();
+      input.addEventListener('input', () => {
+        say();
+        live.set(param.name, Number(input.value));
+      });
+      resets.push(say);
+      field = element('div', { className: 'range-row' }, input, output);
+    } else {
+      input = element('input', { type: 'number', id, step: 'any', value: param.default });
+      input.addEventListener('input', () => input.value !== '' && live.set(param.name, Number(input.value)));
+      field = input;
+    }
+    resets.unshift(() => (input.value = param.default));
+    return element('div', { className: 'setting' }, element('label', { htmlFor: id, textContent: param.label }), field);
+  });
+  const reset = element('button', { type: 'button', className: 'reset', textContent: 'Reset' });
+  reset.addEventListener('click', () => {
+    for (const param of live.params) live.set(param.name, undefined);
+    for (const undo of resets) undo();
+  });
+  const said = t.shader.settingsBaked
+    ? 'Try them here. Shader Background has no settings yet, so the theme you download keeps the defaults.'
+    : 'Once the theme is on, change them in Shader Background\'s settings.';
+  return element('section', { id: 'shader-settings', className: 'shader-settings', ariaLabel: 'Settings' },
+    element('div', { className: 'settings-head' }, element('h3', { textContent: 'Settings' }), reset),
+    element('div', { className: 'settings-grid' }, ...rows),
+    element('p', { className: 'help', textContent: said }));
 }
 
 /** The switch between the dark and light versions of a theme. */

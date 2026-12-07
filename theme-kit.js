@@ -141,13 +141,13 @@ export function isTheme(t) {
 }
 
 /**
- * The store's themes: Ultracord's own first, then the other house themes, then the ports, then
- * the ones coming soon.
+ * The store's themes: the animated ones first, then Ultracord's own, then the other house themes,
+ * then the ports, then the ones coming soon.
  */
 export async function fetchThemes() {
   const res = await fetch(source('themes', THEMES), { cache: 'no-cache' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const rank = (t) => (t.comingSoon ? 3 : t.name === 'ultracord' ? 0 : t.source ? 2 : 1);
+  const rank = (t) => (t.comingSoon ? 4 : t.shader ? 0 : t.name === 'ultracord' ? 1 : t.source ? 3 : 2);
   return (await res.json()).filter(isTheme).sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title));
 }
 
