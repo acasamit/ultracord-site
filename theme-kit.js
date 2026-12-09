@@ -431,6 +431,10 @@ export const TOPIC_TAGS = {
   pastel: 'Pastel',
   'see-through': 'See-through',
   editor: 'Code editor',
+  fractal: 'Fractal',
+  psychedelic: 'Psychedelic',
+  horror: 'Horror',
+  liminal: 'Liminal',
 };
 export const AUTO_TAGS = {
   animated: 'Animated',
@@ -444,6 +448,7 @@ export const TAG_HINTS = {
   audio: 'Moves with the sound Discord plays',
   'see-through': 'Your desktop shows behind Discord',
   editor: 'A palette from a code editor',
+  liminal: 'Empty rooms, pools and corridors',
 };
 
 /** The theme's tags that the site knows. A catalog from before tags still has its shaders. */
