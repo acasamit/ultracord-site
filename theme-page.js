@@ -104,7 +104,7 @@ function show(t, stats) {
       svgIcon(GITHUB, { viewBox: '0 0 16 16', fill: true, className: 'button-icon' })),
   ].filter(Boolean));
   if (t.comingSoon) comingSoon();
-  else if (t.shader) useWithShaders(t);
+  else install(t);
 
   const radius = typeof t.radiusScale === 'number' ? t.radiusScale : 1;
   const original = typeof t.source === 'string' && t.source.startsWith('https://')
@@ -123,7 +123,9 @@ function show(t, stats) {
     ['Tags', tagList(t)],
     ['Background', t.shader ? `An animated shader${t.shader.backdrop === 'blur' ? ', over your blurred desktop' : ''}` : null],
     ['Reacts to', reacts(t.shader)],
-    ['Settings', t.shader?.params?.length ? `${t.shader.params.length}, to try in the preview` : null],
+    ['Settings', settingsOf(t).length ? `${settingsOf(t).length}, to try in the preview` : null],
+    ['Restyles', t.elements ? `${t.elements} element rules, on desktop` : null],
+    ['Font', t.fonts?.length ? list.format(t.fonts.map((font) => `${font.local}, if you have it`)) : null],
     ['Status', t.comingSoon ? 'Coming soon' : null],
     ['Size', typeof t.size === 'number' ? `${t.size.toLocaleString('en')} bytes` : null],
     [t.shader ? 'Shader' : 'Palette', original],
@@ -152,19 +154,66 @@ function comingSoon() {
     element('p', { className: 'install-intro', textContent: 'This theme draws its background with a shader, which Shader Background does not do for it yet. It will be here to download once a release does. Until then the preview above runs the theme\'s own shader in your browser, as Discord will.' }));
 }
 
-/** A theme with a shader needs the Shader Background plugin too, which draws it. */
-function useWithShaders(t) {
-  const steps = [
-    'Install desktop-themes and Shader Background from Sunbird\'s plugin catalog. Shader Background runs native code, so Sunbird asks you to allow it first.',
-    'Press Download above.',
-    'In desktop-themes, press Open themes folder and put the file there.',
-    'Reload the plugins and pick the theme under Theme. Shader Background draws its background behind Discord.',
-  ];
-  const ways = document.querySelector('.install-ways');
-  ways.replaceChildren(element('article', { className: 'way' },
-    element('h3', { textContent: 'With Shader Background' }),
-    element('p', { textContent: 'This theme animates its background with a shader. desktop-themes applies its colors, and the Shader Background plugin draws the shader.' }),
-    element('ol', { className: 'way-steps' }, ...steps.map((step) => element('li', { textContent: step })))));
+/** The store's own checks, which work out a theme's colors again for the settings picked. */
+const CHECKER = 'https://assets.ultracord.dev/theme-check.js';
+
+/** A theme's settings (`@param`), which its CSS, its shader or both read. */
+const settingsOf = (t) => t.params ?? t.shader?.params ?? [];
+
+/**
+ * What repaints the sketch for picked settings, for a theme whose CSS reads them, as Sunbird does:
+ * `paint(picked)` runs the theme through the store's checks again and paints what they give.
+ */
+function repainter(t, view) {
+  let parts = null;
+  let latest = 0;
+  return async (picked) => {
+    const run = ++latest;
+    parts ??= Promise.all([
+      import(CHECKER),
+      fetch(t.url, { cache: 'no-cache' }).then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`)))),
+    ]);
+    try {
+      const [{ checkTheme }, css] = await parts;
+      if (run !== latest) return;
+      const out = checkTheme(t.name, css, { settings: picked });
+      view.t = {
+        ...t,
+        colors: out.colors,
+        tokens: out.tokens,
+        ...(out.lightColors ? { light: { colors: out.lightColors, tokens: out.lightTokens } } : {}),
+      };
+      paintSketch(view.drawn, view.t, view.mode);
+    } catch {
+      parts = null;
+    }
+  };
+}
+
+/** The largest theme Sunbird imports from a link or with + File. Bigger ones go in its folder. */
+const MAX_IMPORT_BYTES = 1 << 20;
+
+/** "Use it": the theme's link to import, or its file, and the plugin a shader needs. */
+function install(t) {
+  document.getElementById('theme-link').textContent = t.url;
+  const big = typeof t.size === 'number' && t.size > MAX_IMPORT_BYTES;
+  const shader = t.shader ? 'Install Shader Background from Sunbird\'s plugin catalog, which draws the animated background. It runs native code, so Sunbird asks you to allow it first.' : null;
+  if (shader) {
+    for (const id of ['way-link', 'way-file']) {
+      const steps = document.querySelector(`#${id} .way-steps`);
+      steps.prepend(element('li', { textContent: shader }));
+    }
+  }
+  if (big) {
+    // Its pictures put it over what + URL and + File take: it goes in the themes folder.
+    document.getElementById('way-link').remove();
+    const file = document.getElementById('way-file');
+    file.querySelector('p').textContent = `With its pictures, this theme is ${(t.size / MAX_IMPORT_BYTES).toFixed(1)} MB, over the 1 MB Sunbird imports from a link or with + File. It goes in the themes folder instead.`;
+    const steps = file.querySelector('.way-steps');
+    steps.replaceChildren(...[shader, 'Press Download above.',
+      'In Sunbird\'s Themes tab, press Open Folder and put the file there.',
+      'Turn the theme on in its card.'].filter(Boolean).map((step) => element('li', { textContent: step })));
+  }
 }
 
 /** Buttons that set off what the shader reacts to, as Discord would. */
@@ -217,10 +266,21 @@ function controls(shader, live) {
  */
 function preview(t) {
   const drawn = sketch(t);
+  // What the sketch shows: the theme with the settings picked, in the mode picked.
+  const view = { t, drawn, mode: 'main' };
   const tools = [];
   const actions = [];
   let note = null;
   let panel = null;
+  const css = t.cssParams?.length ? repainter(t, view) : null;
+  const picked = {};
+  const pick = (live) => (name, value) => {
+    live?.set(name, value);
+    if (!css || !t.cssParams.includes(name)) return;
+    if (value === undefined) delete picked[name];
+    else picked[name] = value;
+    css({ ...picked });
+  };
   if (t.shader) {
     note = element('p', { className: 'help', hidden: true });
     // What only means something while the shader runs: it goes when it cannot.
@@ -237,17 +297,20 @@ function preview(t) {
     });
     const events = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : controls(t.shader, live);
     if (events) tools.push(events);
-    panel = settings(t, live);
-    const view = views(drawn);
-    actions.push(view);
-    running.push(...[events, view, panel].filter(Boolean));
+    panel = settings(live.params, pick(live));
+    const shown = views(drawn);
+    actions.push(shown);
+    // Settings the CSS reads still mean something without the shader.
+    running.push(...[events, shown, t.cssParams?.length ? null : panel].filter(Boolean));
     if (panel) {
       const toggle = settingsToggle(panel);
       actions.push(toggle);
-      running.push(toggle);
+      if (!t.cssParams?.length) running.push(toggle);
     }
-  } else if (t.light) {
-    tools.push(modes(drawn, t));
+  } else {
+    if (t.light) tools.push(modes(view));
+    panel = settings(settingsOf(t), pick(null));
+    if (panel) actions.push(settingsToggle(panel));
   }
   const stage = element('div', { className: 'preview-stage' }, drawn);
   const discord = clickable(drawn);
@@ -285,14 +348,14 @@ function settingsToggle(panel) {
 }
 
 /** The theme's settings (`@param`), which change the preview as you pick them, or null. */
-function settings(t, live) {
-  if (!live.params.length) return null;
+function settings(params, set) {
+  if (!params.length) return null;
   const resets = [];
-  const rows = live.params.map((param) => {
+  const rows = params.map((param) => {
     const id = `setting-${param.name}`;
     if (param.kind === 'switch') {
       const input = element('input', { type: 'checkbox', id, checked: param.default });
-      input.addEventListener('change', () => live.set(param.name, input.checked));
+      input.addEventListener('change', () => set(param.name, input.checked));
       resets.push(() => (input.checked = param.default));
       return element('div', { className: 'setting' }, element('label', { className: 'check' }, input, ` ${param.label}`));
     }
@@ -300,12 +363,12 @@ function settings(t, live) {
     let field;
     if (param.kind === 'color') {
       input = element('input', { type: 'color', id, value: param.default });
-      input.addEventListener('input', () => live.set(param.name, input.value));
+      input.addEventListener('input', () => set(param.name, input.value));
       field = input;
     } else if (param.kind === 'select') {
       input = element('select', { id }, ...param.options.map((option) => element('option', { value: option, textContent: option })));
       input.value = param.default;
-      input.addEventListener('change', () => live.set(param.name, input.value));
+      input.addEventListener('change', () => set(param.name, input.value));
       field = input;
     } else if ('min' in param) {
       // About a hundred steps from end to end, on round numbers.
@@ -318,13 +381,13 @@ function settings(t, live) {
       say();
       input.addEventListener('input', () => {
         say();
-        live.set(param.name, Number(input.value));
+        set(param.name, Number(input.value));
       });
       resets.push(say);
       field = element('div', { className: 'range-row' }, input, output);
     } else {
       input = element('input', { type: 'number', id, step: 'any', value: param.default });
-      input.addEventListener('input', () => input.value !== '' && live.set(param.name, Number(input.value)));
+      input.addEventListener('input', () => input.value !== '' && set(param.name, Number(input.value)));
       field = input;
     }
     resets.unshift(() => (input.value = param.default));
@@ -332,7 +395,7 @@ function settings(t, live) {
   });
   const reset = element('button', { type: 'button', className: 'reset', textContent: 'Reset' });
   reset.addEventListener('click', () => {
-    for (const param of live.params) live.set(param.name, undefined);
+    for (const param of params) set(param.name, undefined);
     for (const undo of resets) undo();
   });
   const said = 'Once the theme is on, change them in Sunbird\'s Themes tab, with the gear on its card.';
@@ -343,13 +406,16 @@ function settings(t, live) {
 }
 
 /** The switch between the dark and light versions of a theme. */
-function modes(drawn, t) {
+function modes(view) {
   const option = (value, label, checked) => element('label', {},
     element('input', { type: 'radio', name: 'preview-mode', value, checked }), ` ${label}`);
   const fieldset = element('fieldset', { className: 'segmented preview-modes' },
     element('legend', { className: 'visually-hidden', textContent: 'Preview' }),
     element('div', { className: 'segmented-options' }, option('main', 'Dark', true), option('light', 'Light', false)));
-  fieldset.addEventListener('change', (event) => paintSketch(drawn, t, event.target.value));
+  fieldset.addEventListener('change', (event) => {
+    view.mode = event.target.value;
+    paintSketch(view.drawn, view.t, view.mode);
+  });
   return fieldset;
 }
 

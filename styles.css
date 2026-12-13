@@ -2697,6 +2697,24 @@ button.button {
   }
 }
 
+/* The theme's link, to paste in Sunbird's + URL, with its Copy button. */
+.theme-link {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+
+  code {
+    flex: 1;
+    min-inline-size: 0;
+    padding: 0.625rem 0.75rem;
+    background: var(--ink);
+    border: 1px solid var(--line);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+}
+
 .way-steps {
   display: grid;
   gap: 0.5rem;

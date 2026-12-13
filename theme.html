@@ -88,16 +88,31 @@
         <div class="theme-rest">
           <section class="theme-block" aria-labelledby="use-title">
             <h2 id="use-title">Use it</h2>
-            <p class="install-intro">Themes need Discord Phoenix for Windows with Sunbird 0.3 or newer, both from <a href="https://sunbird.tools/">sunbird.tools</a>.</p>
+            <p class="install-intro">Themes need Discord Phoenix with Sunbird 0.8.2 or newer, from <a href="https://sunbird.tools/">sunbird.tools</a>. On Android they change the colors only.</p>
             <div class="install-ways">
-              <article class="way">
-                <h3>With desktop-themes</h3>
-                <p>Sunbird's own desktop-themes plugin applies a theme file you download.</p>
+              <article class="way" id="way-link">
+                <h3>With its link</h3>
+                <p>Sunbird downloads the theme itself, and importing the link again updates it.</p>
+                <div class="theme-link">
+                  <code id="theme-link"></code>
+                  <span class="copy">
+                    <button class="copy-button" type="button" command="--copy" commandfor="theme-link">Copy<span class="visually-hidden"> the theme's link</span></button>
+                    <span class="tip" role="status"></span>
+                  </span>
+                </div>
                 <ol class="way-steps">
-                  <li>Install desktop-themes from Sunbird's plugin catalog, under Unverified for now.</li>
+                  <li>In Discord, open Settings, then Themes under Sunbird.</li>
+                  <li>Press + URL, paste the link and import it.</li>
+                  <li>Turn the theme on in its card.</li>
+                </ol>
+              </article>
+              <article class="way" id="way-file">
+                <h3>With the file</h3>
+                <p>For a theme you want to keep as a file, or to change by hand.</p>
+                <ol class="way-steps">
                   <li>Press Download above.</li>
-                  <li>In desktop-themes, press Open themes folder and put the file there.</li>
-                  <li>Reload the plugins and pick the theme under Theme.</li>
+                  <li>In Sunbird's Themes tab, press + File and pick it.</li>
+                  <li>Turn the theme on in its card. Its Edit button opens the file, and what you save shows right away.</li>
                 </ol>
               </article>
             </div>
