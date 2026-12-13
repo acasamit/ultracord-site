@@ -98,7 +98,6 @@ function show(t, stats) {
   document.getElementById('theme-actions').replaceChildren(...[
     t.comingSoon ? soonTag('button') : withIcon(downloadLink(t, 'button'), svgIcon(STAT_ICONS.downloads, { className: 'button-icon' })),
     t.comingSoon && element('p', { className: 'side-note', textContent: 'Shader Background does not draw this theme yet. You can get it once a release does.' }),
-    t.needsUpdate && element('p', { className: 'side-note', textContent: 'Needs the next Shader Background update. See Use it below.' }),
     !t.shader && withIcon(element('a', { className: 'button button-ghost', href: `create.html?from=${encodeURIComponent(t.name)}`, textContent: 'Edit a copy' }),
       svgIcon(EDIT, { className: 'button-icon' })),
     withIcon(element('a', { className: 'button button-ghost', href: `${SOURCE}${t.name}/${t.name}.theme.css`, textContent: 'Source' }),
@@ -166,11 +165,6 @@ function useWithShaders(t) {
     element('h3', { textContent: 'With Shader Background' }),
     element('p', { textContent: 'This theme animates its background with a shader. desktop-themes applies its colors, and the Shader Background plugin draws the shader.' }),
     element('ol', { className: 'way-steps' }, ...steps.map((step) => element('li', { textContent: step })))));
-  const notes = [
-    t.needsUpdate && 'This one needs the next Shader Background update, which brings named pictures and your own typing to shaders. Until it is out, Shader Background cannot draw it.',
-    t.shader.settingsBaked && 'Shader Background has no settings yet, so the file you download runs with the defaults the preview starts with.',
-  ].filter(Boolean);
-  ways.after(...notes.map((text) => element('p', { className: 'install-note', textContent: text })));
 }
 
 /** Buttons that set off what the shader reacts to, as Discord would. */
@@ -341,9 +335,7 @@ function settings(t, live) {
     for (const param of live.params) live.set(param.name, undefined);
     for (const undo of resets) undo();
   });
-  const said = t.shader.settingsBaked
-    ? 'Try them here. Shader Background has no settings yet, so the theme you download keeps the defaults.'
-    : 'Once the theme is on, change them in Shader Background\'s settings.';
+  const said = 'Once the theme is on, change them in Sunbird\'s Themes tab, with the gear on its card.';
   return element('section', { id: 'shader-settings', className: 'shader-settings', ariaLabel: 'Settings' },
     element('div', { className: 'settings-head' }, element('h3', { textContent: 'Settings' }), reset),
     element('div', { className: 'settings-grid' }, ...rows),
