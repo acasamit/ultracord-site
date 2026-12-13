@@ -663,7 +663,8 @@ main {
   /* Discord's window: the title bar and the server list are this, the rest lies on it. */
   background: var(--tp-tertiary);
   color: var(--tp-text);
-  font-family: "gg sans", "Noto Sans", "Segoe UI", system-ui, sans-serif;
+  /* A theme that swaps Discord's font sets --tp-font to it, which shows where the visitor has it. */
+  font-family: var(--tp-font, "gg sans"), "Noto Sans", "Segoe UI", system-ui, sans-serif;
   font-size: calc(100cqi / 70);
   font-weight: 400;
   line-height: 1.375;

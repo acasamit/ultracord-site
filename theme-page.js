@@ -266,6 +266,9 @@ function controls(shader, live) {
  */
 function preview(t) {
   const drawn = sketch(t);
+  // The family it puts in place of Discord's main one, as Discord would show it.
+  const font = t.fonts?.find((face) => face.family.toLowerCase() === 'gg sans');
+  if (font) drawn.style.setProperty('--tp-font', `"${font.local.replace(/["\\]/g, '')}"`);
   // What the sketch shows: the theme with the settings picked, in the mode picked.
   const view = { t, drawn, mode: 'main' };
   const tools = [];
