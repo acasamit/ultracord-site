@@ -1619,6 +1619,22 @@ main {
   .tp-chans {
     margin-inline: calc(-1 * var(--tp-px)) var(--tp-px);
   }
+
+  /* Discord lays the back and forward arrows over the start of its title bar, so what a theme
+     adds before the bar's content starts under them. */
+  .tp-bar-nav {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0.75em;
+  }
+
+  .tp-bar-title {
+    grid-column: 2;
+  }
+
+  .tp-bar-tools {
+    grid-column: 3;
+  }
 }
 
 /* Last, over the rules above. */
