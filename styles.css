@@ -2601,10 +2601,6 @@ button.button {
   h1 {
     margin-block-end: 0.3em;
   }
-
-  .lead {
-    margin: 0;
-  }
 }
 
 .theme-title {
@@ -2662,11 +2658,13 @@ button.button {
   font-weight: 400;
 }
 
-/* Phones: preview, then the sidebar, then the rest. Wide screens: the sidebar on the right. */
+/* Phones: preview, its description, then the sidebar, then the rest. Wide screens: the sidebar on
+   the right. */
 .theme-layout {
   display: grid;
   grid-template-areas:
     "preview"
+    "desc"
     "side"
     "rest";
   gap: 1.5rem;
@@ -2698,11 +2696,18 @@ button.button {
   min-inline-size: 0;
 }
 
+/* Under the preview, so its settings and buttons show without scrolling. */
+.theme-description {
+  grid-area: desc;
+  margin: 0;
+}
+
 @media (width >= 60rem) {
   .theme-layout {
     grid-template-columns: minmax(0, 1fr) 20rem;
     grid-template-areas:
       "preview side"
+      "desc side"
       "rest side";
     column-gap: 2rem;
   }
