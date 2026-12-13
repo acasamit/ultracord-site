@@ -2593,7 +2593,7 @@ button.button {
 .theme-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: start;
+  align-items: stretch;
   justify-content: space-between;
   gap: 1rem 2rem;
   margin-block-end: 1.5rem;
@@ -2604,8 +2604,55 @@ button.button {
 }
 
 .theme-title {
-  flex: 1 1 28rem;
+  flex: 1 1 18rem;
   min-inline-size: 0;
+}
+
+/* Download and the rest, then the rating badge, at the top right; under them the preview's
+   switches. */
+.theme-head-side {
+  display: grid;
+  justify-items: end;
+  align-content: space-between;
+  gap: 1rem;
+}
+
+.head-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.head-controls .preview-actions {
+  justify-content: end;
+}
+
+@media (width < 60rem) {
+  .theme-head-side,
+  .head-row,
+  .head-controls .preview-actions {
+    justify-items: start;
+    justify-content: start;
+  }
+}
+
+/* Under the preview, the bar keeps what sets off a shader's events, and goes when it has none. */
+.preview-stage:not(.is-full) .preview-bar:not(:has(.shader-controls)) {
+  display: none;
+}
+
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+
+  .side-note {
+    flex-basis: 100%;
+    max-inline-size: 22rem;
+  }
 }
 
 .theme-meta {
@@ -2724,14 +2771,6 @@ button.button {
   }
 }
 
-.side-actions {
-  display: grid;
-  gap: 0.75rem;
-
-  .button {
-    justify-content: center;
-  }
-}
 
 .about {
   display: grid;
@@ -3011,7 +3050,7 @@ button.button {
   }
 }
 
-/* The theme's settings, under the preview, beside it in full screen. */
+/* The theme's settings, in the sidebar beside the preview, and beside the sketch in full screen. */
 .shader-settings {
   display: grid;
   gap: 0.875rem;
@@ -3027,6 +3066,26 @@ button.button {
 
   .help {
     font-size: 0.8125rem;
+  }
+}
+
+.theme-side > .shader-settings {
+  margin: 0;
+  padding: 1.25rem;
+
+  .settings-head h3 {
+    font-size: 1.375rem;
+  }
+
+  /* A color on one line, its swatch beside its name, to keep the card short. */
+  .setting:has(> input[type="color"]) {
+    grid-template-columns: minmax(0, 1fr) 4.5rem;
+    align-items: center;
+    column-gap: 1rem;
+
+    > input {
+      block-size: 2rem;
+    }
   }
 }
 

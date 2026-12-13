@@ -92,7 +92,11 @@ function show(t, stats) {
     badge.hidden = false;
   }
 
-  document.getElementById('theme-preview').replaceChildren(...preview(t));
+  const { nodes, panel, switches } = preview(t);
+  document.getElementById('theme-preview').replaceChildren(...nodes);
+  // The preview's switches go at the top, under Download, and its settings first in the sidebar.
+  document.getElementById('theme-controls').replaceChildren(switches);
+  if (panel) document.querySelector('.theme-side').prepend(panel);
 
   // The theme maker makes palettes, so a shader theme has no copy to edit there.
   document.getElementById('theme-actions').replaceChildren(...[
@@ -312,19 +316,21 @@ function preview(t) {
       if (!t.cssParams?.length) running.push(toggle);
     }
   } else {
-    if (t.light) tools.push(modes(view));
+    if (t.light) actions.push(modes(view));
     panel = settings(settingsOf(t), pick(null));
     if (panel) actions.push(settingsToggle(panel));
   }
   const stage = element('div', { className: 'preview-stage' }, drawn);
   const discord = clickable(drawn);
-  stage.append(element('div', { className: 'preview-bar' },
+  const bar = element('div', { className: 'preview-bar' },
     element('p', { className: 'preview-name', textContent: t.title }),
     element('p', { className: 'preview-tip', textContent: 'Point at things and right-click a message, as in Discord.' }),
-    ...tools,
-    element('div', { className: 'preview-actions' }, ...actions, fullScreen(stage, drawn, discord))));
-  if (panel) stage.append(panel);
-  return note ? [stage, note] : [stage];
+    ...tools);
+  const switches = element('div', { className: 'preview-actions' }, ...actions);
+  // In full screen the switches go back in the bar over the sketch, and the settings beside it.
+  switches.append(fullScreen(stage, drawn, discord, [[switches, bar], [panel, stage]]));
+  stage.append(bar);
+  return { nodes: note ? [stage, note] : [stage], panel, switches };
 }
 
 /** The switch between the theme over Discord and its shader alone. */
@@ -428,12 +434,24 @@ function modes(view) {
  * else a layer over the page, as on an iPhone. There the sketch takes the mouse. Escape closes its
  * right-click menu, then leaves.
  */
-function fullScreen(stage, drawn, discord) {
+function fullScreen(stage, drawn, discord, moves) {
   const label = element('span', { textContent: 'Full screen' });
   let icon = svgIcon(EXPAND, { className: 'button-icon' });
   const button = element('button', { type: 'button', className: 'button button-small button-ghost preview-full' }, icon, label);
   const full = () => stage.classList.contains('is-full');
+  // What sits elsewhere on the page, `[node, where it goes in full screen]`, and where it was.
+  let homes = null;
   const set = (on) => {
+    if (on && !homes) {
+      homes = moves.filter(([node]) => node).map(([node, into]) => {
+        const home = [node, node.parentNode, node.nextSibling];
+        into.append(node);
+        return home;
+      });
+    } else if (!on && homes) {
+      for (const [node, parent, next] of homes) parent.insertBefore(node, next);
+      homes = null;
+    }
     stage.classList.toggle('is-full', on);
     drawn.classList.toggle('is-interactive', on);
     if (!on) discord.close();

@@ -67,7 +67,13 @@
           <h1 id="main-title" tabindex="-1">Theme</h1>
           <ul id="theme-meta" class="theme-meta"></ul>
         </div>
-        <a id="theme-rating" class="rating-badge" href="#comments" hidden></a>
+        <div class="theme-head-side">
+          <div class="head-row">
+            <div id="theme-actions" class="head-actions" role="group" aria-label="Actions"></div>
+            <a id="theme-rating" class="rating-badge" href="#comments" hidden></a>
+          </div>
+          <div id="theme-controls" class="head-controls" role="group" aria-label="Preview"></div>
+        </div>
       </header>
 
       <div class="theme-layout">
@@ -75,10 +81,6 @@
         <p id="theme-description" class="lead theme-description"></p>
 
         <aside class="theme-side" aria-label="Actions and details">
-          <section class="side-card" aria-labelledby="actions-title">
-            <h2 id="actions-title">Actions</h2>
-            <div id="theme-actions" class="side-actions"></div>
-          </section>
           <section class="side-card" aria-labelledby="about-title">
             <h2 id="about-title">About</h2>
             <dl id="theme-about" class="about"></dl>
