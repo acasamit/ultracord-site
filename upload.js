@@ -96,7 +96,8 @@ function catalogShape(r) {
     colors: r.colors,
     ...(Object.keys(r.tokens ?? {}).length ? { tokens: r.tokens } : {}),
     ...(r.mode ? { mode: r.mode } : {}),
-    ...(r.lightColors ? { light: { colors: r.lightColors, tokens: r.lightTokens } } : {}),
+    ...(r.elementRules?.length ? { elementRules: r.elementRules } : {}),
+    ...(r.lightColors ? { light: { colors: r.lightColors, tokens: r.lightTokens, elementRules: r.lightElementRules } } : {}),
     ...(typeof r.radiusScale === 'number' ? { radiusScale: r.radiusScale } : {}),
     ...(r.shader ? { shader: r.shader } : {}),
   };

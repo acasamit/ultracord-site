@@ -219,6 +219,19 @@ const PREVIEW_ICONS = {
 const tpIcon = (name, extra = '') => svgIcon(PREVIEW_ICONS[name], { className: extra ? `tp-icon ${extra}` : 'tp-icon' });
 const text = (className, textContent) => element('span', { className, textContent });
 
+/** `node`, marked as the Discord element with the ID `id`, which element rules name. */
+function as(id, node) {
+  node.dataset.sb = id;
+  return node;
+}
+
+/** A container Discord has around its elements without an ID, which element rules reach as div. */
+function box(className, ...children) {
+  const node = element('div', { className }, ...children);
+  node.dataset.sbd = '';
+  return node;
+}
+
 /** A round avatar with the person's initial, and a status dot when `status` is given. */
 function avatar(name, status) {
   const node = element('span', { className: 'tp-avatar', textContent: name[0] });
@@ -234,12 +247,12 @@ const tools = () => element('div', { className: 'tp-tools' },
 
 /** One message: avatar, name and time, then its lines, with the tools it shows under the mouse. */
 function message(name, time, ...body) {
-  return element('div', { className: 'tp-msg' },
+  return as('chat-item', element('div', { className: 'tp-msg' },
     avatar(name),
     element('div', { className: 'tp-msg-body' },
       element('div', { className: 'tp-msg-top' }, text('tp-author', name), text('tp-time', time)),
       ...body),
-    tools());
+    tools()));
 }
 
 const channel = (name, state = '', kind = 'text') => element('div', { className: `tp-chan ${state}` },
@@ -254,26 +267,29 @@ const menuItem = (label, icon, state = '', submenu = false) => element('div', { 
  * A Discord window drawn in `t`'s palette, with real text, as the desktop app draws it: the title
  * bar, the server list, the channels, a chat with an embed, a mention, reactions, a message under
  * the mouse and a right-click menu, the message box, the members and your own panel.
- * The styles lay it out at Discord's size and scale it to the preview's width.
+ * The styles lay it out at Discord's size and scale it to the preview's width. Its parts carry the
+ * IDs of Discord's elements, inside the containers Discord has, for a theme's element rules.
  */
 export function sketch(t) {
-  const bar = element('div', { className: 'tp-bar' },
+  const bar = as('title-bar', element('div', { className: 'tp-bar' },
     element('span', { className: 'tp-bar-nav' }, tpIcon('back'), tpIcon('next')),
-    element('span', { className: 'tp-bar-title' }, text('tp-bar-icon', 'UC'), text('', 'Ultracord')),
+    element('span', { className: 'tp-bar-title' }, text('tp-bar-icon', 'UC'), as('app-title', text('', 'Ultracord'))),
     element('span', { className: 'tp-bar-tools' }, tpIcon('inbox'), tpIcon('help'), element('span', { className: 'tp-bar-sep' }),
-      tpIcon('minimize'), tpIcon('maximize'), tpIcon('close')));
+      tpIcon('minimize'), tpIcon('maximize'), tpIcon('close'))));
 
   const guild = (letters, state = '') => element('span', { className: `tp-guild ${state}` }, text('tp-guild-letters', letters));
-  const rail = element('div', { className: 'tp-rail' },
+  const rail = as('rail-nav', element('div', { className: 'tp-rail' },
     element('span', { className: 'tp-guild is-home' }, tpIcon('bubble')),
     element('span', { className: 'tp-rail-sep' }),
     guild('UC', 'is-active'), guild('Sb', 'is-unread'), guild('PX'), guild('Gg', 'is-unread'), guild('Ar'),
-    element('span', { className: 'tp-guild is-add' }, tpIcon('plus')));
+    element('span', { className: 'tp-guild is-add' }, tpIcon('plus'))));
 
   const category = (name) => element('div', { className: 'tp-cat' }, text('', name), tpIcon('chevron'));
-  const side = element('div', { className: 'tp-side' },
-    element('div', { className: 'tp-guild-name' }, text('', 'Ultracord'), tpIcon('chevron'), tpIcon('invite', 'tp-guild-invite')),
-    element('div', { className: 'tp-chans' },
+  // Discord's channel column holds a box with the server's name and the channels under it.
+  const side = as('sidebar-nav', element('div', { className: 'tp-side' }, box('tp-side-in',
+    as('guild-header-row', element('div', { className: 'tp-guild-name' },
+      as('guild-header', text('', 'Ultracord')), tpIcon('chevron'), tpIcon('invite', 'tp-guild-invite'))),
+    as('channels', element('div', { className: 'tp-chans' },
       category('Text channels'),
       channel('welcome'),
       channel('general', 'is-active'),
@@ -283,13 +299,13 @@ export function sketch(t) {
       category('Voice channels'),
       channel('Lounge', '', 'voice'),
       element('div', { className: 'tp-voice' }, avatar('Sol'), text('', 'Sol')),
-      element('div', { className: 'tp-voice' }, avatar('Ivy'), text('', 'Ivy'))));
+      element('div', { className: 'tp-voice' }, avatar('Ivy'), text('', 'Ivy')))))));
 
   // Mira's message is the one under the mouse.
   const pointed = message('Mira', 'Today at 18:07',
     element('span', { className: 'tp-line' }, 'Every palette is on ', text('tp-link', 'ultracord.dev')));
   pointed.classList.add('is-hover');
-  const log = element('div', { className: 'tp-log' },
+  const log = as('chat-messages-section', element('div', { className: 'tp-log' },
     message('Sol', 'Today at 17:48', text('tp-line', 'does it come in light too?')),
     message('Ivy', 'Today at 17:52', text('tp-line', 'yep, it follows Discord')),
     message('Nova', 'Today at 18:02',
@@ -306,7 +322,7 @@ export function sketch(t) {
         element('div', { className: 'tp-reactions' },
           element('span', { className: 'tp-reaction is-mine' }, text('', '🔥'), text('tp-count', '4')),
           element('span', { className: 'tp-reaction' }, text('', '👍'), text('tp-count', '2'))))),
-    pointed);
+    pointed));
 
   const menu = element('div', { className: 'tp-menu' },
     element('div', { className: 'tp-menu-quick' }, ...['🔥', '👍', '😂', '❤️'].map((emoji) => text('tp-menu-emoji', emoji))),
@@ -319,24 +335,26 @@ export function sketch(t) {
     element('span', { className: 'tp-menu-sep' }),
     menuItem('Delete Message', 'trash', 'is-danger'));
 
-  const head = element('div', { className: 'tp-head' },
-    text('tp-hash', '#'), text('tp-head-name', 'general'), element('span', { className: 'tp-head-sep' }),
+  const head = as('channel-header', element('div', { className: 'tp-head' },
+    text('tp-hash', '#'), as('channel-header-title', text('tp-head-name', 'general')), element('span', { className: 'tp-head-sep' }),
     text('tp-topic', 'Show what you made'),
     element('span', { className: 'tp-head-icons' }, tpIcon('threads'), tpIcon('bell'), tpIcon('pin'), tpIcon('members')),
-    element('span', { className: 'tp-search' }, text('', 'Search Ultracord'), tpIcon('search')));
+    element('span', { className: 'tp-search' }, text('', 'Search Ultracord'), tpIcon('search'))));
 
-  const chat = element('div', { className: 'tp-chat' },
-    log,
-    element('div', { className: 'tp-composer' },
-      tpIcon('plus', 'tp-plus'), text('tp-placeholder', 'Message #general'),
-      tpIcon('gift'), text('tp-gif', 'GIF'), tpIcon('sticker'), tpIcon('smile'), tpIcon('apps')),
-    text('tp-typing', 'Rook is typing…'),
-    menu);
+  // The menu is a popup of the window's, over the chat rather than in it.
+  const chat = as('chat-pane', element('div', { className: 'tp-chat' },
+    box('tp-chat-in',
+      log,
+      as('composer-backing', element('div', { className: 'tp-composer' },
+        tpIcon('plus', 'tp-plus'), as('composer-field', text('tp-placeholder', 'Message #general')),
+        tpIcon('gift'), text('tp-gif', 'GIF'), tpIcon('sticker'), tpIcon('smile'), tpIcon('apps'))),
+      text('tp-typing', 'Rook is typing…')),
+    menu));
 
   const member = (name, activity, status) => element('div', { className: `tp-member${status === 'offline' ? ' is-offline' : ''}` },
     avatar(name, status === 'offline' ? null : status),
     element('div', { className: 'tp-member-text' }, text('tp-member-name', name), ...(activity ? [text('tp-time', activity)] : [])));
-  const members = element('div', { className: 'tp-members' },
+  const members = as('member-list', element('div', { className: 'tp-members' },
     text('tp-cat', 'Online - 4'),
     member('Nova', 'Making themes', 'online'),
     member('Rook', null, 'online'),
@@ -344,14 +362,19 @@ export function sketch(t) {
     member('Ash', null, 'dnd'),
     text('tp-cat', 'Offline - 2'),
     member('Sol', null, 'offline'),
-    member('Ivy', null, 'offline'));
+    member('Ivy', null, 'offline')));
 
-  const me = element('div', { className: 'tp-me' },
+  const me = as('user-panels', element('div', { className: 'tp-me' },
     avatar('Ash', 'online'),
     element('div', { className: 'tp-me-name' }, text('tp-author', 'Ash'), text('tp-time', 'Online')),
-    tpIcon('mic'), tpIcon('chevron', 'tp-me-more'), tpIcon('headset'), tpIcon('chevron', 'tp-me-more'), tpIcon('gear'));
+    tpIcon('mic'), tpIcon('chevron', 'tp-me-more'), tpIcon('headset'), tpIcon('chevron', 'tp-me-more'), tpIcon('gear')));
 
-  const root = element('div', { className: 'tp' }, element('div', { className: 'tp-app' }, bar, rail, side, head, chat, members, me));
+  // Under the title bar, Discord's panels sit in slots: the channels, then the header over the
+  // chat and the members. They take no room of their own until a theme has element rules.
+  const body = as('app-body', element('div', { className: 'tp-body' },
+    box('tp-slot tp-slot-side', side),
+    box('tp-slot tp-slot-main', head, box('tp-slot-row', chat, box('tp-slot tp-slot-members', members)))));
+  const root = element('div', { className: 'tp' }, element('div', { className: 'tp-app' }, bar, rail, body, me));
   root.setAttribute('aria-hidden', 'true');
   paintSketch(root, t);
   return root;
@@ -360,6 +383,12 @@ export function sketch(t) {
 /** Repaints a sketch, for live previews, in the light version with `mode` "light". */
 export function paintSketch(root, t, mode) {
   const { colors, fine } = look(t, mode);
+  const version = mode === 'light' && t.light ? t.light : t;
+  // Discord's frame line, which a theme can take away with its own token.
+  const frame = version.tokens?.['app-frame-border'];
+  if (HEX.test(frame ?? '')) root.style.setProperty('--tp-frame', drawn(frame));
+  else root.style.removeProperty('--tp-frame');
+  drawRules(root, version.elementRules);
   // The theme's button text suits the accent while the buttons are the accent. Once they have their
   // own color, what else is painted in the accent takes the text that reads best on it.
   const button = fine['button-filled-brand-background'];
@@ -384,6 +413,110 @@ export function paintSketch(root, t, mode) {
     '--tp-r': String(typeof t.radiusScale === 'number' ? t.radiusScale : 1),
   };
   for (const [key, value] of Object.entries(vars)) root.style.setProperty(key, value);
+}
+
+/*
+ * Element rules (Sunbird 0.8.2): rules beside a theme's colors that name Discord's elements by their
+ * IDs, in paths through Discord's containers. The store hands them over with var() put in (its
+ * keptRules), and the sketch draws them as CSS on the parts that carry those IDs. They apply in the
+ * file's order, as in Sunbird: each is as strong as the others, and stronger than the sketch's own.
+ */
+
+let ruledSketches = 0;
+/** A container, with an ID or without: what `div` and `*` mean in a rule. */
+const CONTAINER = ':is([data-sb], [data-sbd])';
+
+/** One step of a rule's path (`#chat-pane`, `div:not([id])`) as CSS, or null for what the sketch lacks. */
+function stepCss(step) {
+  const name = /^(#[A-Za-z0-9_-]+|\*|div|svg|node|[A-Za-z_][\w:]*)/.exec(step)?.[1];
+  if (!name) return null;
+  const id = (word) => `[data-sb~="${word.slice(1)}"]`;
+  let css;
+  if (name.startsWith('#')) css = id(name);
+  else if (name === '*' || name === 'div') css = CONTAINER;
+  else if (name === 'svg') css = 'svg';
+  // Components by their type and plain nodes: the sketch is made of containers only.
+  else return null;
+  for (const [mod, inner] of step.slice(name.length).matchAll(/\[id\]|:not\(([^()]*(?:\([^()]*\))?)\)|:[\w-]+(?:\([^)]*\))?/g)) {
+    if (mod === '[id]') css += '[data-sb]';
+    else if (mod === ':hover') continue;
+    else if (inner === undefined) css += mod;
+    else if (inner.startsWith('#')) css += `:not(${id(inner)})`;
+    else if (inner === '[id]') css += ':not([data-sb])';
+    else if (inner === 'div') css += `:not(${CONTAINER})`;
+    else if (inner.startsWith(':')) css += mod;
+    // A type the sketch does not have: nothing there is one.
+  }
+  return css;
+}
+
+/**
+ * A rule's selector as CSS for the sketch with the ID `scope`, or null when it names something the
+ * sketch does not draw. `::before` and `::after` stay pseudo-elements, `::icon` reaches the icons,
+ * `::image` the pictures, and `::text` and `::box` the element itself.
+ */
+function selectorCss(scope, selector) {
+  const words = selector.replace(/>/g, ' > ').trim().split(/\s+/);
+  let ending = '';
+  const last = words.length - 1;
+  const end = /::(text|icon|image|box|before|after)$/.exec(words[last]);
+  if (end) {
+    words[last] = words[last].slice(0, end.index);
+    ending = { before: '::before', after: '::after', icon: ' svg', image: ' .tp-avatar' }[end[1]] ?? '';
+  }
+  const hover = /:hover$/.test(words[last]);
+  const path = [];
+  for (const word of words) {
+    if (word === '>') {
+      path.push('>');
+      continue;
+    }
+    const css = stepCss(word);
+    if (css === null) return null;
+    path.push(css);
+  }
+  const at = (state) => `${scope}${state} :where(${path.join(' ')}${state === '.is-interactive' ? ':hover' : state ? '.is-hover' : ''})${ending}`;
+  // The pointer is the preview's once it takes it; before that, what it shows as pointed at.
+  return hover ? `${at('.is-interactive')}, ${at(':not(.is-interactive)')}` : at('');
+}
+
+/**
+ * A declaration as CSS. Lengths count Discord's pixels. `background` paints over what Discord draws
+ * while `background-tint` recolors it, so they stay apart whatever their order. Borders are solid.
+ */
+function declarationCss(name, value) {
+  const css = value.replace(/(^|[\s(,])(-?(?:\d+\.?\d*|\.\d+))d?px\b/g, (_, before, n) => `${before}calc(${n} * var(--tp-px))`);
+  if (name === 'background' || name === 'background-color') return `background-image: linear-gradient(${css}, ${css})`;
+  if (name === 'background-tint') return `background-color: ${css}`;
+  if (name === 'border-width') return `border-style: solid; border-width: ${css}`;
+  if (/^border-.+-width$/.test(name)) return `${name.replace(/-width$/, '-style')}: solid; ${name}: ${css}`;
+  return `${name}: ${css}`;
+}
+
+/** Each sketch's rules, in a stylesheet of its own: the pages allow no <style> element. */
+const ruleSheets = new WeakMap();
+
+/** Draws a theme's element rules (`[{ selectors, declarations }]`) on a sketch, or takes them away. */
+function drawRules(root, rules = []) {
+  const app = root.querySelector('.tp-app');
+  app.classList.toggle('is-ruled', rules.length > 0);
+  let sheet = ruleSheets.get(root);
+  if (!rules.length) {
+    sheet?.replaceSync('');
+    return;
+  }
+  if (!sheet) {
+    sheet = new CSSStyleSheet();
+    ruleSheets.set(root, sheet);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  }
+  root.id ||= `tp-ruled-${++ruledSketches}`;
+  const css = [];
+  for (const { selectors, declarations } of rules) {
+    const shown = selectors.map((selector) => selectorCss(`#${root.id}`, selector)).filter(Boolean);
+    if (shown.length) css.push(`${shown.join(', ')} { ${declarations.map(([name, value]) => declarationCss(name, value)).join('; ')}; }`);
+  }
+  sheet.replaceSync(css.join('\n'));
 }
 
 function luminance(hex) {

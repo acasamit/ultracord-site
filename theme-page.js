@@ -181,7 +181,8 @@ function repainter(t, view) {
         ...t,
         colors: out.colors,
         tokens: out.tokens,
-        ...(out.lightColors ? { light: { colors: out.lightColors, tokens: out.lightTokens } } : {}),
+        ...(out.elementRules ? { elementRules: out.elementRules } : {}),
+        ...(out.lightColors ? { light: { colors: out.lightColors, tokens: out.lightTokens, elementRules: out.lightElementRules } } : {}),
       };
       paintSketch(view.drawn, view.t, view.mode);
     } catch {

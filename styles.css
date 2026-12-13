@@ -652,6 +652,8 @@ main {
   --side: 15em;
   --members: 15em;
   --search: calc(var(--members) - 1em);
+  /* One of Discord's pixels at 100% zoom, which element rules count in. */
+  --tp-px: calc(1em / 16);
   position: absolute;
   inset: 0;
   display: grid;
@@ -898,7 +900,7 @@ main {
   min-block-size: 0;
   padding-block-end: 4.5em;
   overflow: hidden;
-  border: 0 solid var(--tp-border);
+  border: 0 solid var(--tp-frame, var(--tp-border));
   border-width: 0.0625em 0 0 0.0625em;
   border-start-start-radius: calc(0.5em * var(--tp-r));
   background: var(--tp-secondary);
@@ -1070,7 +1072,7 @@ main {
 .tp-head {
   grid-area: head;
   padding-inline-end: 0.5em;
-  border-block-start: 0.0625em solid var(--tp-border);
+  border-block-start: 0.0625em solid var(--tp-frame, var(--tp-border));
   background: var(--tp-primary);
 }
 
@@ -1522,6 +1524,103 @@ main {
   font-weight: 500;
 }
 
+/* Element rules name Discord's elements by their IDs, in paths through its containers. The sketch
+   carries those IDs (data-sb) and has the containers Discord has around its panels (data-sbd),
+   which take no room of their own. With a theme that has rules they lay the window out as
+   Discord does, so the rules move and paint the panels as there. */
+@property --tp-px {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 1px;
+}
+
+.tp-body,
+.tp-slot,
+.tp-slot-row,
+.tp-side-in,
+.tp-chat-in {
+  display: contents;
+}
+
+/* Without a weight of its own, so the panels the sketch places keep their place. */
+:where(.tp-app.is-ruled [data-sb], .tp-app.is-ruled [data-sbd]) {
+  position: relative;
+}
+
+.tp-app.is-ruled {
+  grid-template:
+    "bar bar" 2em
+    "rail body" minmax(0, 1fr) / var(--rail) minmax(0, 1fr);
+
+  .tp-body {
+    grid-area: body;
+    display: flex;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+
+  .tp-slot {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+
+  .tp-slot-side {
+    flex: none;
+    inline-size: var(--side);
+  }
+
+  .tp-slot-main {
+    flex: 1;
+  }
+
+  .tp-slot-row {
+    display: flex;
+    flex: 1;
+    min-block-size: 0;
+  }
+
+  .tp-slot-members {
+    flex: none;
+    inline-size: var(--members);
+  }
+
+  /* Discord's panels fill their slot: a margin moves them, unless the theme makes them auto. */
+  .tp-side,
+  .tp-members {
+    flex: 1;
+    inline-size: 100%;
+  }
+
+  .tp-chat {
+    flex: 1;
+  }
+
+  /* Discord keeps room at the bottom of the channels for your panel, which still covers their
+     last 19 pixels. */
+  .tp-side {
+    padding-block-end: 0;
+  }
+
+  .tp-side-in,
+  .tp-chat-in {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .tp-side-in {
+    padding-block-end: calc(4em - 19 * var(--tp-px));
+  }
+
+  /* In a server, Discord draws the channels a pixel left of the box with the server's name. */
+  .tp-chans {
+    margin-inline: calc(-1 * var(--tp-px)) var(--tp-px);
+  }
+}
+
 /* Last, over the rules above. */
 @container (width < 36rem) {
   .tp-app {
@@ -1534,7 +1633,8 @@ main {
     font-size: calc(100cqi / 56);
   }
 
-  .tp-members {
+  .tp-members,
+  .tp-app.is-ruled .tp-slot-members {
     display: none;
   }
 }
@@ -3114,7 +3214,14 @@ html.has-full-preview {
       font-size: clamp(12px, 100cqi / 56, 16px);
     }
 
-    .tp-members {
+    .tp-app.is-ruled {
+      grid-template:
+        "bar bar" 2em
+        "rail body" minmax(0, 1fr) / var(--rail) minmax(0, 1fr);
+    }
+
+    .tp-members,
+    .tp-slot-members {
       display: none;
     }
   }
@@ -3130,8 +3237,13 @@ html.has-full-preview {
       font-size: calc(100cqi / 36);
     }
 
+    .tp-app.is-ruled {
+      grid-template: "rail body" minmax(0, 1fr) / var(--rail) minmax(0, 1fr);
+    }
+
     .tp-bar,
     .tp-side,
+    .tp-slot-side,
     .tp-me,
     .tp-topic,
     .tp-head-sep,
